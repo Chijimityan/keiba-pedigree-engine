@@ -1,0 +1,1637 @@
+{
+"days": [
+{
+"date": "2026-11-08",
+"n": 36,
+"venues": [
+{
+"venue": "福島",
+"n": 12
+},
+{
+"venue": "東京",
+"n": 12
+},
+{
+"venue": "京都",
+"n": 12
+}
+]
+},
+{
+"date": "2026-11-07",
+"n": 36,
+"venues": [
+{
+"venue": "福島",
+"n": 12
+},
+{
+"venue": "東京",
+"n": 12
+},
+{
+"venue": "京都",
+"n": 12
+}
+]
+},
+{
+"date": "2026-11-01",
+"n": 24,
+"venues": [
+{
+"venue": "東京",
+"n": 12
+},
+{
+"venue": "京都",
+"n": 12
+}
+]
+}
+],
+"results": {
+"date": "2026-11-08",
+"races": [
+{
+"corners": [
+{
+"corner": "3コーナー",
+"order": "(*2,6)3(5,8)4(1,11)7(9,10)12"
+},
+{
+"corner": "4コーナー",
+"order": "(*2,6)(5,3,8)(1,4)(7,11)10,9,12"
+}
+],
+"name": "3歳以上2勝クラス",
+"grade": "",
+"post": "16:10",
+"course": "芝1400m 左 B",
+"baba": "良",
+"weather": "曇",
+"cond": "サラ系３歳以上 ２勝クラス [指] 定量",
+"n_field": 12,
+"race_id": "202605050212",
+"venue": "東京",
+"R": 12,
+"final": true,
+"rows": [
+{
+"chakujun": "1",
+"waku": "4",
+"umaban": "4",
+"name": "デンプシー",
+"horse_id": "2023106190",
+"sexage": "牡3",
+"kinryo": "57.0",
+"jockey": "戸崎圭",
+"time": "1:22.3",
+"passage": "",
+"last3f": "",
+"ninki": "3",
+"odds": "7.2",
+"weight": "450(-4)"
+},
+{
+"chakujun": "2",
+"waku": "6",
+"umaban": "7",
+"name": "カルロット",
+"horse_id": "2023105339",
+"sexage": "牡3",
+"kinryo": "57.0",
+"jockey": "津村",
+"time": "1:22.5",
+"passage": "",
+"last3f": "",
+"ninki": "4",
+"odds": "12.1",
+"weight": "512(+4)"
+},
+{
+"chakujun": "3",
+"waku": "6",
+"umaban": "8",
+"name": "ラミアメンテ",
+"horse_id": "2022105858",
+"sexage": "牝4",
+"kinryo": "56.0",
+"jockey": "岩田望",
+"time": "1:22.5",
+"passage": "",
+"last3f": "",
+"ninki": "5",
+"odds": "15.3",
+"weight": "504(+14)"
+},
+{
+"chakujun": "4",
+"waku": "3",
+"umaban": "3",
+"name": "スペルーチェ",
+"horse_id": "2023107352",
+"sexage": "牡3",
+"kinryo": "57.0",
+"jockey": "ルメー",
+"time": "1:22.7",
+"passage": "",
+"last3f": "",
+"ninki": "1",
+"odds": "1.9",
+"weight": "454(+2)"
+},
+{
+"chakujun": "5",
+"waku": "7",
+"umaban": "9",
+"name": "ツルノマイハシ",
+"horse_id": "2023103528",
+"sexage": "牝3",
+"kinryo": "55.0",
+"jockey": "菅原明",
+"time": "1:22.8",
+"passage": "",
+"last3f": "",
+"ninki": "6",
+"odds": "17.1",
+"weight": "464(0)"
+},
+{
+"chakujun": "6",
+"waku": "8",
+"umaban": "12",
+"name": "ウォーターエアリー",
+"horse_id": "2022100404",
+"sexage": "牝4",
+"kinryo": "56.0",
+"jockey": "佐々木",
+"time": "1:22.8",
+"passage": "",
+"last3f": "",
+"ninki": "7",
+"odds": "38.1",
+"weight": "420(+4)"
+},
+{
+"chakujun": "7",
+"waku": "7",
+"umaban": "10",
+"name": "チョングク",
+"horse_id": "2022104533",
+"sexage": "牡4",
+"kinryo": "58.0",
+"jockey": "内田博",
+"time": "1:22.9",
+"passage": "",
+"last3f": "",
+"ninki": "11",
+"odds": "113.4",
+"weight": "508(0)"
+},
+{
+"chakujun": "8",
+"waku": "5",
+"umaban": "6",
+"name": "ルージュベルベット",
+"horse_id": "2021105749",
+"sexage": "牝5",
+"kinryo": "56.0",
+"jockey": "野畑凌",
+"time": "1:23.0",
+"passage": "",
+"last3f": "",
+"ninki": "8",
+"odds": "42.2",
+"weight": "448(+4)"
+},
+{
+"chakujun": "9",
+"waku": "8",
+"umaban": "11",
+"name": "アステルディーヴァ",
+"horse_id": "2023104883",
+"sexage": "牝3",
+"kinryo": "55.0",
+"jockey": "松本",
+"time": "1:23.1",
+"passage": "",
+"last3f": "",
+"ninki": "10",
+"odds": "81.4",
+"weight": "450(-8)"
+},
+{
+"chakujun": "10",
+"waku": "5",
+"umaban": "5",
+"name": "インプロペリア",
+"horse_id": "2022104956",
+"sexage": "牝4",
+"kinryo": "56.0",
+"jockey": "プーシ",
+"time": "1:23.2",
+"passage": "",
+"last3f": "",
+"ninki": "2",
+"odds": "3.2",
+"weight": "508(+2)"
+},
+{
+"chakujun": "11",
+"waku": "2",
+"umaban": "2",
+"name": "リュウノタブーク",
+"horse_id": "2021104365",
+"sexage": "牝5",
+"kinryo": "55.0",
+"jockey": "☆長浜",
+"time": "1:23.2",
+"passage": "",
+"last3f": "",
+"ninki": "12",
+"odds": "126",
+"weight": "452(+2)"
+},
+{
+"chakujun": "12",
+"waku": "1",
+"umaban": "1",
+"name": "グランテレーズ",
+"horse_id": "2021102401",
+"sexage": "牝5",
+"kinryo": "56.0",
+"jockey": "西村淳",
+"time": "1:23.2",
+"passage": "",
+"last3f": "",
+"ninki": "9",
+"odds": "73.8",
+"weight": "460(-10)"
+}
+],
+"payout": [
+{
+"kind": "単勝",
+"result": [
+"4"
+],
+"payout": [
+"720円"
+],
+"ninki": [
+"3人気"
+]
+},
+{
+"kind": "複勝",
+"result": [
+"4",
+"7",
+"8"
+],
+"payout": [
+"340円",
+"340円",
+"420円"
+],
+"ninki": [
+"3人気",
+"4人気",
+"5人気"
+]
+},
+{
+"kind": "枠連",
+"result": [
+"4",
+"6"
+],
+"payout": [
+"2,130円"
+],
+"ninki": [
+"7人気"
+]
+},
+{
+"kind": "馬連",
+"result": [
+"4",
+"7"
+],
+"payout": [
+"3,890円"
+],
+"ninki": [
+"12人気"
+]
+},
+{
+"kind": "ワイド",
+"result": [
+"4",
+"7",
+"4",
+"8",
+"7",
+"8"
+],
+"payout": [
+"1,000円",
+"1,100円",
+"1,260円"
+],
+"ninki": [
+"11人気",
+"13人気",
+"15人気"
+]
+},
+{
+"kind": "馬単",
+"result": [
+"4",
+"7"
+],
+"payout": [
+"7,430円"
+],
+"ninki": [
+"19人気"
+]
+},
+{
+"kind": "三連複",
+"result": [
+"4",
+"7",
+"8"
+],
+"payout": [
+"10,300円"
+],
+"ninki": [
+"30人気"
+]
+},
+{
+"kind": "三連単",
+"result": [
+"4",
+"7",
+"8"
+],
+"payout": [
+"63,310円"
+],
+"ninki": [
+"153人気"
+]
+}
+],
+"plans": [
+{
+"label": "本線A 人気集中（馬連か馬単 3点）",
+"kind": "A",
+"decided_at": "2026-11-08T15:58:02+09:00",
+"marks": [
+[
+"◎",
+"3"
+],
+[
+"○",
+"5"
+],
+[
+"▲",
+"4"
+],
+[
+"△",
+"7"
+],
+[
+"△",
+"8"
+],
+[
+"☆",
+"9"
+]
+],
+"bets": [
+{
+"type": "馬連",
+"umaban": [
+"3",
+"5"
+],
+"hit": false,
+"yen": null
+},
+{
+"type": "馬連",
+"umaban": [
+"3",
+"4"
+],
+"hit": false,
+"yen": null
+},
+{
+"type": "馬連",
+"umaban": [
+"3",
+"7"
+],
+"hit": false,
+"yen": null
+},
+{
+"type": "馬単",
+"umaban": [
+"3",
+"5"
+],
+"hit": false,
+"yen": null
+},
+{
+"type": "馬単",
+"umaban": [
+"3",
+"4"
+],
+"hit": false,
+"yen": null
+},
+{
+"type": "馬単",
+"umaban": [
+"3",
+"7"
+],
+"hit": false,
+"yen": null
+}
+],
+"system": "本線"
+},
+{
+"label": "MD参考",
+"kind": "md_ref",
+"decided_at": "2026-11-08T16:00:02+09:00",
+"marks": [
+[
+"◎",
+"4"
+],
+[
+"○",
+"3"
+],
+[
+"▲",
+"5"
+],
+[
+"△",
+"7"
+],
+[
+"☆",
+"9"
+]
+],
+"bets": [
+{
+"type": "馬連",
+"umaban": [
+"3",
+"4"
+],
+"hit": false,
+"yen": null
+},
+{
+"type": "馬連",
+"umaban": [
+"4",
+"5"
+],
+"hit": false,
+"yen": null
+},
+{
+"type": "馬連",
+"umaban": [
+"4",
+"7"
+],
+"hit": true,
+"yen": 3890
+},
+{
+"type": "馬単",
+"umaban": [
+"4",
+"3"
+],
+"hit": false,
+"yen": null
+},
+{
+"type": "馬単",
+"umaban": [
+"4",
+"5"
+],
+"hit": false,
+"yen": null
+},
+{
+"type": "馬単",
+"umaban": [
+"4",
+"7"
+],
+"hit": true,
+"yen": 7430
+}
+],
+"system": "MD＋エンジン"
+}
+]
+},
+{
+"corners": [
+{
+"corner": "1コーナー",
+"order": "13,11,2(3,10)(1,12)4,8,9,6-(5,7)"
+},
+{
+"corner": "2コーナー",
+"order": "13(2,11)(3,10)1,12(4,8)9(5,6)7"
+},
+{
+"corner": "3コーナー",
+"order": "13(11,10,9)(2,3,8,4)(1,12)(5,6,7)"
+},
+{
+"corner": "4コーナー",
+"order": "(*13,11)(10,9)(2,3,8,4)1,12(5,7)6"
+}
+],
+"name": "3歳以上2勝クラス",
+"grade": "",
+"post": "13:30",
+"course": "ダ1800m 右",
+"baba": "良",
+"weather": "晴",
+"cond": "サラ系３歳以上 ２勝クラス 牝[指] 定量",
+"n_field": 13,
+"race_id": "202608050207",
+"venue": "京都",
+"R": 7,
+"final": true,
+"rows": [
+{
+"chakujun": "1",
+"waku": "4",
+"umaban": "4",
+"name": "リアンドゥクール",
+"horse_id": "2023103893",
+"sexage": "牝3",
+"kinryo": "54.0",
+"jockey": "Ｃデム",
+"time": "1:52.9",
+"passage": "",
+"last3f": "36.5",
+"ninki": "1",
+"odds": "2.2",
+"weight": "524(-6)"
+},
+{
+"chakujun": "2",
+"waku": "6",
+"umaban": "9",
+"name": "ロイスター",
+"horse_id": "2023104413",
+"sexage": "牝3",
+"kinryo": "54.0",
+"jockey": "浜中",
+"time": "1:53.0",
+"passage": "",
+"last3f": "36.9",
+"ninki": "3",
+"odds": "5.7",
+"weight": "462(0)"
+},
+{
+"chakujun": "3",
+"waku": "6",
+"umaban": "8",
+"name": "ヴァンアグレアブル",
+"horse_id": "2022105058",
+"sexage": "牝4",
+"kinryo": "56.0",
+"jockey": "幸",
+"time": "1:53.3",
+"passage": "",
+"last3f": "37.0",
+"ninki": "7",
+"odds": "20.1",
+"weight": "530(-2)"
+},
+{
+"chakujun": "4",
+"waku": "1",
+"umaban": "1",
+"name": "エターナルプロミス",
+"horse_id": "2022104917",
+"sexage": "牝4",
+"kinryo": "54.0",
+"jockey": "◇今村",
+"time": "1:53.4",
+"passage": "",
+"last3f": "36.9",
+"ninki": "6",
+"odds": "14.1",
+"weight": "470(-4)"
+},
+{
+"chakujun": "5",
+"waku": "3",
+"umaban": "3",
+"name": "ヒミノエトワール",
+"horse_id": "2022102388",
+"sexage": "牝4",
+"kinryo": "56.0",
+"jockey": "武豊",
+"time": "1:53.5",
+"passage": "",
+"last3f": "37.3",
+"ninki": "8",
+"odds": "33",
+"weight": "468(-6)"
+},
+{
+"chakujun": "6",
+"waku": "7",
+"umaban": "11",
+"name": "レディーゴール",
+"horse_id": "2023100917",
+"sexage": "牝3",
+"kinryo": "54.0",
+"jockey": "坂井",
+"time": "1:53.6",
+"passage": "",
+"last3f": "37.6",
+"ninki": "4",
+"odds": "8.7",
+"weight": "480(+6)"
+},
+{
+"chakujun": "7",
+"waku": "7",
+"umaban": "10",
+"name": "プリンセスアツコ",
+"horse_id": "2023104046",
+"sexage": "牝3",
+"kinryo": "54.0",
+"jockey": "鮫島駿",
+"time": "1:53.9",
+"passage": "",
+"last3f": "37.8",
+"ninki": "5",
+"odds": "10",
+"weight": "428(+8)"
+},
+{
+"chakujun": "8",
+"waku": "5",
+"umaban": "6",
+"name": "スカイビート",
+"horse_id": "2022101490",
+"sexage": "牝4",
+"kinryo": "56.0",
+"jockey": "富田",
+"time": "1:53.9",
+"passage": "",
+"last3f": "37.1",
+"ninki": "11",
+"odds": "112.7",
+"weight": "470(+18)"
+},
+{
+"chakujun": "9",
+"waku": "4",
+"umaban": "5",
+"name": "フクキタテーラー",
+"horse_id": "2022104292",
+"sexage": "牝4",
+"kinryo": "56.0",
+"jockey": "菱田",
+"time": "1:53.9",
+"passage": "",
+"last3f": "37.2",
+"ninki": "10",
+"odds": "71.2",
+"weight": "456(-2)"
+},
+{
+"chakujun": "10",
+"waku": "8",
+"umaban": "13",
+"name": "エアニゲラ",
+"horse_id": "2022102308",
+"sexage": "牝4",
+"kinryo": "56.0",
+"jockey": "松山",
+"time": "1:54.1",
+"passage": "",
+"last3f": "38.2",
+"ninki": "2",
+"odds": "5",
+"weight": "472(+6)"
+},
+{
+"chakujun": "11",
+"waku": "8",
+"umaban": "12",
+"name": "ユウェンタース",
+"horse_id": "2022103515",
+"sexage": "牝4",
+"kinryo": "56.0",
+"jockey": "斎藤",
+"time": "1:54.3",
+"passage": "",
+"last3f": "37.8",
+"ninki": "13",
+"odds": "155.6",
+"weight": "488(0)"
+},
+{
+"chakujun": "12",
+"waku": "2",
+"umaban": "2",
+"name": "マクノス",
+"horse_id": "2023102252",
+"sexage": "牝3",
+"kinryo": "54.0",
+"jockey": "田口",
+"time": "1:54.3",
+"passage": "",
+"last3f": "38.1",
+"ninki": "9",
+"odds": "36",
+"weight": "426(-2)"
+},
+{
+"chakujun": "13",
+"waku": "5",
+"umaban": "7",
+"name": "アイブリンク",
+"horse_id": "2022100358",
+"sexage": "牝4",
+"kinryo": "56.0",
+"jockey": "Ｍデム",
+"time": "1:54.5",
+"passage": "",
+"last3f": "37.8",
+"ninki": "12",
+"odds": "149.4",
+"weight": "482(0)"
+}
+],
+"payout": [
+{
+"kind": "単勝",
+"result": [
+"4"
+],
+"payout": [
+"220円"
+],
+"ninki": [
+"1人気"
+]
+},
+{
+"kind": "複勝",
+"result": [
+"4",
+"9",
+"8"
+],
+"payout": [
+"140円",
+"180円",
+"280円"
+],
+"ninki": [
+"1人気",
+"3人気",
+"6人気"
+]
+},
+{
+"kind": "枠連",
+"result": [
+"4",
+"6"
+],
+"payout": [
+"510円"
+],
+"ninki": [
+"1人気"
+]
+},
+{
+"kind": "馬連",
+"result": [
+"4",
+"9"
+],
+"payout": [
+"690円"
+],
+"ninki": [
+"2人気"
+]
+},
+{
+"kind": "ワイド",
+"result": [
+"4",
+"9",
+"4",
+"8",
+"8",
+"9"
+],
+"payout": [
+"350円",
+"730円",
+"880円"
+],
+"ninki": [
+"2人気",
+"9人気",
+"14人気"
+]
+},
+{
+"kind": "馬単",
+"result": [
+"4",
+"9"
+],
+"payout": [
+"1,100円"
+],
+"ninki": [
+"2人気"
+]
+},
+{
+"kind": "三連複",
+"result": [
+"4",
+"8",
+"9"
+],
+"payout": [
+"2,920円"
+],
+"ninki": [
+"9人気"
+]
+},
+{
+"kind": "三連単",
+"result": [
+"4",
+"9",
+"8"
+],
+"payout": [
+"7,870円"
+],
+"ninki": [
+"16人気"
+]
+}
+],
+"plans": [
+{
+"label": "本線B 1番人気2倍台（馬連か馬単 3点）",
+"kind": "B",
+"decided_at": "2026-11-08T13:18:02+09:00",
+"marks": [
+[
+"◎",
+"4"
+],
+[
+"○",
+"13"
+],
+[
+"▲",
+"9"
+],
+[
+"△",
+"10"
+],
+[
+"△",
+"11"
+],
+[
+"☆",
+"1"
+]
+],
+"bets": [
+{
+"type": "馬連",
+"umaban": [
+"4",
+"13"
+],
+"hit": false,
+"yen": null
+},
+{
+"type": "馬連",
+"umaban": [
+"4",
+"9"
+],
+"hit": true,
+"yen": 690
+},
+{
+"type": "馬連",
+"umaban": [
+"4",
+"10"
+],
+"hit": false,
+"yen": null
+},
+{
+"type": "馬単",
+"umaban": [
+"4",
+"13"
+],
+"hit": false,
+"yen": null
+},
+{
+"type": "馬単",
+"umaban": [
+"4",
+"9"
+],
+"hit": true,
+"yen": 1100
+},
+{
+"type": "馬単",
+"umaban": [
+"4",
+"10"
+],
+"hit": false,
+"yen": null
+}
+],
+"system": "本線"
+},
+{
+"label": "MD参考",
+"kind": "md_ref",
+"decided_at": "2026-11-08T13:20:02+09:00",
+"marks": [
+[
+"◎",
+"4"
+],
+[
+"○",
+"13"
+],
+[
+"▲",
+"9"
+],
+[
+"△",
+"10"
+],
+[
+"☆",
+"8"
+]
+],
+"bets": [
+{
+"type": "馬連",
+"umaban": [
+"4",
+"13"
+],
+"hit": false,
+"yen": null
+},
+{
+"type": "馬連",
+"umaban": [
+"4",
+"9"
+],
+"hit": true,
+"yen": 690
+},
+{
+"type": "馬連",
+"umaban": [
+"4",
+"10"
+],
+"hit": false,
+"yen": null
+},
+{
+"type": "馬単",
+"umaban": [
+"4",
+"13"
+],
+"hit": false,
+"yen": null
+},
+{
+"type": "馬単",
+"umaban": [
+"4",
+"9"
+],
+"hit": true,
+"yen": 1100
+},
+{
+"type": "馬単",
+"umaban": [
+"4",
+"10"
+],
+"hit": false,
+"yen": null
+}
+],
+"system": "MD＋エンジン"
+}
+]
+},
+{
+"corners": [
+{
+"corner": "1コーナー",
+"order": "8,10(2,3,11)15(1,6)13(5,12)16,4,14-7-9"
+},
+{
+"corner": "2コーナー",
+"order": "(*8,10)(2,11)(3,15)(1,6)-13(5,12)-16,4,14-7-9"
+},
+{
+"corner": "3コーナー",
+"order": "(*8,10)(3,11,15)6,1,13(2,5,12)16,4-(14,7)-9"
+},
+{
+"corner": "4コーナー",
+"order": "(*8,10)(3,11)15(1,6)5,4(13,12)16,7,14-2,9"
+}
+],
+"name": "みやこS",
+"grade": "GIII",
+"post": "15:45",
+"course": "ダ1800m 右",
+"baba": "良",
+"weather": "晴",
+"cond": "サラ系３歳以上 オープン (国際)(指) 別定",
+"n_field": 16,
+"race_id": "202608050211",
+"venue": "京都",
+"R": 11,
+"final": true,
+"rows": [
+{
+"chakujun": "1",
+"waku": "6",
+"umaban": "11",
+"name": "ロードクロンヌ",
+"horse_id": "2021100169",
+"sexage": "牡5",
+"kinryo": "58.0",
+"jockey": "横山和",
+"time": "1:49.6",
+"passage": "",
+"last3f": "36.2",
+"ninki": "2",
+"odds": "4.5",
+"weight": "502(-3)"
+},
+{
+"chakujun": "2",
+"waku": "4",
+"umaban": "8",
+"name": "テスティモーネ",
+"horse_id": "2022103686",
+"sexage": "牡4",
+"kinryo": "57.0",
+"jockey": "幸",
+"time": "1:49.8",
+"passage": "",
+"last3f": "36.8",
+"ninki": "5",
+"odds": "7.6",
+"weight": "526(-7)"
+},
+{
+"chakujun": "3",
+"waku": "2",
+"umaban": "3",
+"name": "パシアンジャン",
+"horse_id": "2021104503",
+"sexage": "牡5",
+"kinryo": "57.0",
+"jockey": "田口",
+"time": "1:50.1",
+"passage": "",
+"last3f": "36.6",
+"ninki": "14",
+"odds": "117.1",
+"weight": "468(0)"
+},
+{
+"chakujun": "4",
+"waku": "3",
+"umaban": "5",
+"name": "ヴァルツァーシャル",
+"horse_id": "2019102437",
+"sexage": "牡7",
+"kinryo": "57.0",
+"jockey": "斎藤",
+"time": "1:50.2",
+"passage": "",
+"last3f": "36.1",
+"ninki": "9",
+"odds": "22",
+"weight": "510(+4)"
+},
+{
+"chakujun": "5",
+"waku": "5",
+"umaban": "10",
+"name": "ムルソー",
+"horse_id": "2021103020",
+"sexage": "牡5",
+"kinryo": "57.0",
+"jockey": "松山",
+"time": "1:50.2",
+"passage": "",
+"last3f": "37.1",
+"ninki": "4",
+"odds": "7.3",
+"weight": "518(+1)"
+},
+{
+"chakujun": "6",
+"waku": "2",
+"umaban": "4",
+"name": "ビービークローサー",
+"horse_id": "2023100547",
+"sexage": "牡3",
+"kinryo": "55.0",
+"jockey": "坂井",
+"time": "1:50.3",
+"passage": "",
+"last3f": "35.8",
+"ninki": "1",
+"odds": "3.6",
+"weight": "464(+6)"
+},
+{
+"chakujun": "7",
+"waku": "1",
+"umaban": "1",
+"name": "トリポリタニア",
+"horse_id": "2022104928",
+"sexage": "牡4",
+"kinryo": "57.0",
+"jockey": "Ｃデム",
+"time": "1:50.3",
+"passage": "",
+"last3f": "36.5",
+"ninki": "7",
+"odds": "17.9",
+"weight": "492(+8)"
+},
+{
+"chakujun": "8",
+"waku": "8",
+"umaban": "15",
+"name": "ショウナンバンライ",
+"horse_id": "2023107036",
+"sexage": "牡3",
+"kinryo": "55.0",
+"jockey": "池添",
+"time": "1:50.5",
+"passage": "",
+"last3f": "37.0",
+"ninki": "3",
+"odds": "5.1",
+"weight": "480(0)"
+},
+{
+"chakujun": "9",
+"waku": "6",
+"umaban": "12",
+"name": "サイモンザナドゥ",
+"horse_id": "2020104497",
+"sexage": "牡6",
+"kinryo": "57.0",
+"jockey": "富田",
+"time": "1:50.7",
+"passage": "",
+"last3f": "36.6",
+"ninki": "13",
+"odds": "92.9",
+"weight": "478(0)"
+},
+{
+"chakujun": "10",
+"waku": "4",
+"umaban": "7",
+"name": "マイノワール",
+"horse_id": "2021104411",
+"sexage": "牡5",
+"kinryo": "57.0",
+"jockey": "武豊",
+"time": "1:51.3",
+"passage": "",
+"last3f": "36.5",
+"ninki": "8",
+"odds": "21.4",
+"weight": "470(-6)"
+},
+{
+"chakujun": "11",
+"waku": "7",
+"umaban": "14",
+"name": "ルシュヴァルドール",
+"horse_id": "2021105630",
+"sexage": "牡5",
+"kinryo": "57.0",
+"jockey": "北村友",
+"time": "1:51.4",
+"passage": "",
+"last3f": "36.6",
+"ninki": "11",
+"odds": "61.6",
+"weight": "550(+2)"
+},
+{
+"chakujun": "12",
+"waku": "5",
+"umaban": "9",
+"name": "ラムジェット",
+"horse_id": "2021106640",
+"sexage": "牡5",
+"kinryo": "58.0",
+"jockey": "三浦",
+"time": "1:51.5",
+"passage": "",
+"last3f": "36.3",
+"ninki": "6",
+"odds": "14.4",
+"weight": "538(+6)"
+},
+{
+"chakujun": "13",
+"waku": "3",
+"umaban": "6",
+"name": "シゲルショウグン",
+"horse_id": "2020101694",
+"sexage": "牡6",
+"kinryo": "57.0",
+"jockey": "太宰",
+"time": "1:51.7",
+"passage": "",
+"last3f": "38.0",
+"ninki": "16",
+"odds": "209.2",
+"weight": "532(+8)"
+},
+{
+"chakujun": "14",
+"waku": "7",
+"umaban": "13",
+"name": "レヴォントゥレット",
+"horse_id": "2021103717",
+"sexage": "牡5",
+"kinryo": "57.0",
+"jockey": "鮫島駿",
+"time": "1:52.0",
+"passage": "9-8-10",
+"last3f": "38.0",
+"ninki": "15",
+"odds": "187.8",
+"weight": "502(-6)"
+},
+{
+"chakujun": "15",
+"waku": "8",
+"umaban": "16",
+"name": "シリウスコルト",
+"horse_id": "2021104094",
+"sexage": "牡5",
+"kinryo": "57.0",
+"jockey": "浜中",
+"time": "1:52.1",
+"passage": "",
+"last3f": "37.7",
+"ninki": "12",
+"odds": "71.2",
+"weight": "508(+8)"
+},
+{
+"chakujun": "16",
+"waku": "1",
+"umaban": "2",
+"name": "バスタードサフラン",
+"horse_id": "2021106610",
+"sexage": "牝5",
+"kinryo": "55.0",
+"jockey": "酒井",
+"time": "1:54.2",
+"passage": "",
+"last3f": "40.0",
+"ninki": "10",
+"odds": "52.8",
+"weight": "482(-4)"
+}
+],
+"payout": [
+{
+"kind": "単勝",
+"result": [
+"11"
+],
+"payout": [
+"450円"
+],
+"ninki": [
+"2人気"
+]
+},
+{
+"kind": "複勝",
+"result": [
+"11",
+"8",
+"3"
+],
+"payout": [
+"170円",
+"260円",
+"1,840円"
+],
+"ninki": [
+"2人気",
+"5人気",
+"14人気"
+]
+},
+{
+"kind": "枠連",
+"result": [
+"4",
+"6"
+],
+"payout": [
+"1,330円"
+],
+"ninki": [
+"8人気"
+]
+},
+{
+"kind": "馬連",
+"result": [
+"8",
+"11"
+],
+"payout": [
+"1,670円"
+],
+"ninki": [
+"5人気"
+]
+},
+{
+"kind": "ワイド",
+"result": [
+"8",
+"11",
+"3",
+"11",
+"3",
+"8"
+],
+"payout": [
+"570円",
+"9,300円",
+"10,710円"
+],
+"ninki": [
+"5人気",
+"63人気",
+"69人気"
+]
+},
+{
+"kind": "馬単",
+"result": [
+"11",
+"8"
+],
+"payout": [
+"3,440円"
+],
+"ninki": [
+"11人気"
+]
+},
+{
+"kind": "三連複",
+"result": [
+"3",
+"8",
+"11"
+],
+"payout": [
+"68,340円"
+],
+"ninki": [
+"159人気"
+]
+},
+{
+"kind": "三連単",
+"result": [
+"11",
+"8",
+"3"
+],
+"payout": [
+"271,010円"
+],
+"ninki": [
+"687人気"
+]
+}
+],
+"plans": [
+{
+"label": "見送り",
+"kind": "pass",
+"decided_at": "2026-11-08T15:33:02+09:00",
+"marks": [
+[
+"◎",
+"11"
+],
+[
+"○",
+"4"
+],
+[
+"▲",
+"10"
+],
+[
+"△",
+"15"
+],
+[
+"△",
+"8"
+],
+[
+"☆",
+"9"
+]
+],
+"bets": [],
+"system": "本線"
+},
+{
+"label": "MD参考",
+"kind": "md_ref",
+"decided_at": "2026-11-08T15:35:02+09:00",
+"marks": [
+[
+"◎",
+"10"
+],
+[
+"○",
+"11"
+],
+[
+"▲",
+"4"
+],
+[
+"△",
+"15"
+],
+[
+"☆",
+"7"
+]
+],
+"bets": [
+{
+"type": "馬連",
+"umaban": [
+"10",
+"11"
+],
+"hit": false,
+"yen": null
+},
+{
+"type": "馬連",
+"umaban": [
+"4",
+"10"
+],
+"hit": false,
+"yen": null
+},
+{
+"type": "馬連",
+"umaban": [
+"10",
+"15"
+],
+"hit": false,
+"yen": null
+},
+{
+"type": "馬単",
+"umaban": [
+"10",
+"11"
+],
+"hit": false,
+"yen": null
+},
+{
+"type": "馬単",
+"umaban": [
+"10",
+"4"
+],
+"hit": false,
+"yen": null
+},
+{
+"type": "馬単",
+"umaban": [
+"10",
+"15"
+],
+"hit": false,
+"yen": null
+}
+],
+"system": "MD＋エンジン"
+}
+]
+}
+],
+"note": "保存済みの結果ページから表示（通信なし）。速報のまま保存されているレースは着順が上位だけです。"
+}
+}

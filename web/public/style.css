@@ -1,0 +1,560 @@
+:root{
+  /* 2026-11-28 ユーザー「アプリもう少し背景を白にして欲しい」：クリーム（#FAF7F2）→白。仕切りは線で見せる */
+  --bg:#FFFFFF; --panel:#FFFFFF; --ink:#1F2933; --ink2:#5C6773; --ink3:#98A1AC;
+  --line:#E3E1DC; --line2:#F2F1EE; --accent:#2E7D4F; --accent-bg:#EAF3ED;
+  --warn:#8A5A20; --warn-bg:#FBF2E3; --neg:#A33B3B; --hot:#B4541E;
+  --w1:#F2F2F2;--w2:#111;--w3:#C8302F;--w4:#2B6FC4;--w5:#E8B500;--w6:#2E8B4F;--w7:#E8802B;--w8:#D98BA8;
+  /* ブラウザの「サイトを強制的にダーク」を拒否する。light だけでは止まらない */
+  color-scheme:only light;
+}
+img,svg,input,select,textarea,button{color-scheme:only light}
+*{box-sizing:border-box}
+/* body は「少なくとも画面1つ分」。高さを画面1つ分に固定すると、上に貼り付く見出し・レースのタブが1画面より下で body ごと流れて消えていた（2026-11-27） */
+html{height:100%}
+body{min-height:100%}
+body{margin:0;background:var(--bg);color:var(--ink);
+  font:13px/1.55 -apple-system,BlinkMacSystemFont,"Hiragino Sans","Noto Sans JP",sans-serif}
+button,input,select{font:inherit;color:var(--ink)}
+/* iPhone：ボタンをすばやく2回押すと2回目が「ダブルタップで拡大」に取られ、押した数が1回分しか増えず、
+   次に触れたときに画面が1.6倍に拡大してずれていた（金額の「+」で確認）。押す部品と買い目の画面ではダブルタップの拡大を止める。
+   指2本での拡大はそのまま。1回押したときの反応の待ち（約0.3〜0.5秒）もなくなる。2026-11-23 */
+button,input,select,textarea,summary,a,label,.formp{touch-action:manipulation}
+/* iPhone（iOSのWebKitだけが持つ -webkit-touch-callout で見分ける）はヒラギノを先頭に。
+   -apple-system が先頭だと、iOS 26 のシミュレータで日本語が全部「?」の四角になった（2026-11-21）。
+   Mac のブラウザの見た目は変えない。 */
+@supports (-webkit-touch-callout:none){
+  body{font-family:"Hiragino Sans","Hiragino Kaku Gothic ProN",-apple-system,sans-serif}
+}
+
+/* ---------- ヘッダ ---------- */
+header{display:flex;align-items:center;gap:10px;padding:9px 16px;background:var(--panel);
+  border-bottom:1px solid var(--line);position:sticky;top:0;z-index:20}
+header img{width:26px;height:26px;border-radius:6px}
+header h1{font-size:14px;margin:0;letter-spacing:.05em;font-weight:600}
+header .sp{margin-left:auto;display:flex;gap:8px;align-items:center}
+/* 開催日：一覧から選ぶ（2026-10-31 手入力をやめた） */
+header .daypick{display:flex;align-items:center;gap:4px;min-width:0}
+header select,header input{padding:4px 8px;border:1px solid var(--line);border-radius:5px;background:var(--bg)}
+header select{max-width:270px;min-width:0;font-variant-numeric:tabular-nums;cursor:pointer}
+header input[hidden]{display:none}
+header .btn{white-space:nowrap}
+header .btn.nav{padding:4px 9px;line-height:1.2}
+/* 狭い画面：1段目に名前と答え合わせ、2段目に開催日を横いっぱい */
+@media (max-width:560px){
+  header{flex-wrap:wrap;row-gap:6px}
+  header .sp{display:contents}
+  header #past{order:1;margin-left:auto}
+  header #score{order:1}
+  header .daypick{order:2;flex:1 1 100%}
+  header select{flex:1;max-width:none}
+}
+.btn{padding:4px 11px;border:1px solid var(--line);border-radius:5px;background:var(--panel);cursor:pointer}
+.btn:hover{border-color:var(--ink3)}
+.btn.on{background:var(--accent);border-color:var(--accent);color:#fff}
+.btn:disabled{cursor:default;opacity:.55}
+.participation{margin:12px 0;padding:10px 14px;border:1px solid var(--line);border-left:3px solid var(--accent);border-radius:6px;background:var(--panel)}
+.participation h3{font-size:13px;margin:0 0 5px}.participation p{margin:4px 0}.participation .btn{margin:6px 8px 0 0}
+
+/* ---------- レースタブ ---------- */
+.venues{background:var(--panel);border-bottom:1px solid var(--line);padding:0 12px;
+  display:flex;gap:20px;overflow-x:auto;position:sticky;top:var(--hh,45px);z-index:19}   /* --hh は見出しの高さ（stickyVars） */
+.venue{padding:5px 0 6px}
+.venue .vn{font-size:10.5px;color:var(--ink3);letter-spacing:.1em;padding:2px 0}
+.venue .rs{display:flex;gap:2px}
+.rbtn{min-width:30px;padding:3px 5px;border:0;background:none;border-radius:4px;cursor:pointer;
+  font-size:11.5px;color:var(--ink2);position:relative;white-space:nowrap}
+.rbtn:hover{background:var(--line2)}
+.rbtn[aria-current="true"]{background:var(--ink);color:#fff}
+.rbtn .gg{display:block;font-size:8.5px;line-height:1.1;color:var(--accent)}
+.rbtn[aria-current="true"] .gg{color:#9FD9B8}
+/* 発走済みのレースは番号の下に「済」（開くと結果）。格の表記と同じ行に並べる */
+.rbtn .gg .dn{font-style:normal;color:var(--ink3)}
+.rbtn[aria-current="true"] .gg .dn{color:#C9CED4}
+/* 取得済みのレースは右上に小さな点。未取得は押すと取得画面になる */
+.rbtn.synced::after{content:"";position:absolute;top:3px;right:3px;width:4px;height:4px;border-radius:50%;background:var(--accent)}
+.rbtn[aria-current="true"].synced::after{background:#9FD9B8}
+
+/* ---------- レース見出し ---------- */
+.rhead{padding:12px 16px 0}
+.rhead h2{margin:0;font-size:19px;display:inline-block;vertical-align:middle}
+.rhead .cond{color:var(--ink2);margin-left:10px;font-size:13px}
+.status-note{margin:5px 16px;color:var(--ink2);font-size:11.5px}
+.tag{display:inline-block;font-size:10.5px;border:1px solid var(--line);border-radius:3px;
+  padding:0 5px;color:var(--ink2);vertical-align:middle;margin-left:6px}
+.tag.g{border-color:var(--accent);color:var(--accent)}
+.tag.warn{border-color:#E0C89A;color:var(--warn);background:var(--warn-bg)}
+.bar{display:flex;gap:6px;align-items:center;flex-wrap:wrap;padding:9px 16px}
+.sub.proxy{color:var(--warn)}
+.fin-res{font-size:11px;font-weight:600;border:1px solid var(--line);border-radius:3px;padding:0 6px;color:var(--ink2)}
+.fin-res.top{background:var(--accent);border-color:var(--accent);color:#fff}
+.result-line{margin:6px 16px;padding:7px 11px;border:1px solid var(--accent);border-radius:6px;background:var(--accent-bg);color:var(--ink);font-size:12px}
+table.pp td.wrap{white-space:normal;min-width:240px}
+table.pp tr.gone td{color:var(--ink3);text-decoration:line-through}
+.score .reference-panel h3{margin-bottom:8px}
+.going-pick{display:inline-flex;gap:5px;align-items:center;margin-left:8px}
+.going-pick select{padding:3px 6px;border:1px solid var(--line);border-radius:5px;background:var(--panel)}
+.bar .sep{flex:1}
+.bar.tools{padding-top:0;margin-top:-3px}
+.bar.tools .btn{font-size:11.5px;padding:3px 9px;color:var(--ink2)}
+
+/* ---------- 馬柱 ---------- */
+.cards{padding:0 12px 40px}
+.h{background:var(--panel);border:1px solid var(--line);border-radius:8px;margin:6px 0;
+  display:grid;grid-template-columns:34px 1fr;overflow:hidden;cursor:pointer}
+.h:hover{border-color:var(--ink3)}
+.h.open{border-color:var(--accent)}
+.wk{display:flex;align-items:center;justify-content:center;font-weight:700;font-size:15px;
+  border-right:1px solid var(--line)}
+.wk1{background:var(--w1);color:#222}.wk2{background:var(--w2);color:#fff}
+.wk3{background:var(--w3);color:#fff}.wk4{background:var(--w4);color:#fff}
+.wk5{background:var(--w5);color:#222}.wk6{background:var(--w6);color:#fff}
+.wk7{background:var(--w7);color:#fff}.wk8{background:var(--w8);color:#222}
+.wk0{background:var(--line2);color:var(--ink3)}
+.body{padding:7px 10px;min-width:0}
+.r1{display:flex;align-items:baseline;gap:8px;flex-wrap:wrap}
+.nm{font-size:15px;font-weight:600}
+.sub{color:var(--ink2);font-size:11.5px}
+.odds{margin-left:auto;text-align:right;white-space:nowrap}
+.odds b{font-size:16px;font-variant-numeric:tabular-nums}
+.odds .nk{color:var(--ink3);font-size:11px;margin-left:4px}
+.r2{display:flex;gap:14px;flex-wrap:wrap;margin-top:3px;color:var(--ink2);font-size:11.5px}
+.r2 b{color:var(--ink);font-weight:600}
+.r2 .sl{border:1px solid var(--line);border-radius:3px;padding:0 5px;color:var(--ink2);font-size:10.5px}
+.fin{display:flex;gap:3px;align-items:center}
+.fin i{font-style:normal;min-width:19px;text-align:center;border-radius:3px;padding:1px 0;
+  font-size:11px;background:var(--line2);color:var(--ink2);font-variant-numeric:tabular-nums}
+.fin i.w{background:var(--accent);color:#fff;font-weight:600}
+.fin i.p{background:var(--accent-bg);color:var(--accent);font-weight:600}
+.fin i.x{background:#F6EFEF;color:var(--neg)}
+.badges{display:flex;gap:4px;flex-wrap:wrap;margin-top:4px}
+.bd{font-size:10.5px;border-radius:3px;padding:1px 6px;border:1px solid}
+.bd.plus{border-color:var(--accent);color:var(--accent);background:var(--accent-bg)}
+.bd.minus{border-color:#E0B4B4;color:var(--neg);background:#FBF3F3}
+.bd.info{border-color:var(--line);color:var(--ink2)}
+.evidence-line{color:var(--ink2);font-size:11px;margin-top:5px;padding-top:4px;border-top:1px solid var(--line2)}
+
+/* ---------- 展開 ---------- */
+.det{grid-column:1/-1;min-width:0;overflow-x:auto;border-top:1px solid var(--line);background:#FBFBFA;padding:9px 12px;cursor:default}
+.det h4{margin:0 0 5px;font-size:11.5px;color:var(--ink3);letter-spacing:.06em;font-weight:600}
+table.pp{width:100%;border-collapse:collapse;font-size:11.5px;margin-bottom:9px}
+table.pp th{text-align:left;color:var(--ink3);font-weight:500;padding:2px 6px 3px;border-bottom:1px solid var(--line)}
+table.pp th.n{text-align:right}
+table.pp th{white-space:nowrap}
+table.pp tr.bad td{background:#FBF3F3}
+/* 期待値・比較の数値。以前からクラスは付いていたが色が定義されていなかった */
+table.pp td.pos{color:var(--accent);font-weight:600}
+table.pp td.neg{color:var(--neg)}
+table.pp td{padding:3px 6px;border-bottom:1px solid var(--line2);white-space:nowrap}
+table.pp td.n{text-align:right;font-variant-numeric:tabular-nums}
+table.pp tr.good td{background:var(--accent-bg)}
+.rule{margin:5px 0;padding-left:10px;border-left:2px solid var(--line)}
+.rule b{font-weight:600}
+.meta{color:var(--ink3);font-size:11px}
+.reference-panel{margin:8px 16px;padding:10px 12px;border:1px solid var(--line);border-radius:7px;background:var(--panel)}
+.reference-panel h3{font-size:12px;font-weight:600;margin:0 0 6px;color:var(--accent)}
+.reference-claim{padding-left:9px;border-left:2px solid var(--line);margin:7px 0}
+.reference-claim p{margin:3px 0}
+.source-text{white-space:pre-wrap;overflow-wrap:anywhere;font-size:11.5px;color:var(--ink2)}
+.knowledge{margin:6px 0}
+.knowledge summary{cursor:pointer;color:var(--ink2);font-size:11.5px}
+.evidence-panel{margin-bottom:13px;padding-bottom:8px;border-bottom:1px solid var(--line)}
+.evidence-panel .meta{color:var(--ink2)}
+.table-scroll{overflow-x:auto;max-width:100%}
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+@media(max-width:760px){.grid2{grid-template-columns:1fr}}
+.empty{color:var(--ink3);text-align:center;padding:50px 0}
+.noraces .empty{padding:40px 0 4px}
+.bar.center{justify-content:center}
+.saved{max-width:760px;margin:18px auto 40px;padding:10px 16px;border:1px solid var(--line);border-radius:8px;background:var(--panel)}
+.saved h3{font-size:12px;font-weight:600;margin:0 0 8px;color:var(--accent)}
+.saved-day{display:flex;gap:6px;align-items:center;flex-wrap:wrap;margin:6px 0}
+.saved-day .meta{min-width:72px}
+.spin{display:inline-block;width:11px;height:11px;border:2px solid var(--line);
+  border-top-color:var(--accent);border-radius:50%;animation:s .8s linear infinite;vertical-align:-1px}
+@keyframes s{to{transform:rotate(360deg)}}
+.note{background:var(--warn-bg);border:1px solid #EBDCC0;color:var(--warn);
+  border-radius:6px;padding:7px 11px;font-size:11.5px;margin:6px 16px}
+
+.mk{display:inline-flex;gap:1px;margin-left:6px}
+.mkb{border:1px solid var(--line);background:var(--panel);border-radius:4px;width:23px;height:22px;
+  padding:0;cursor:pointer;font-size:12px;color:var(--ink3);line-height:1}
+.mkb:hover{border-color:var(--ink3);color:var(--ink)}
+.mkb.on{background:var(--accent);border-color:var(--accent);color:#fff;font-weight:700}
+.mkb.x.on{background:var(--neg);border-color:var(--neg)}
+.aim{font-size:10.5px;border:1px solid var(--ink3);color:var(--ink2);border-radius:3px;padding:0 5px;margin-left:6px}
+.evp{margin:8px 12px 18px;background:var(--panel);border:1px solid var(--accent);border-radius:8px;padding:6px 12px 12px}
+.evp h4{margin:10px 0 5px;font-size:12px;color:var(--ink2)}
+
+table.ped{border-collapse:separate;border-spacing:2px;width:100%;table-layout:fixed;margin:2px 0 8px}
+table.ped td.pc{padding:4px 7px;vertical-align:middle;border-radius:4px;overflow:hidden;
+  line-height:1.25;border:1px solid transparent}
+table.ped td.s{background:#FFFFFF;border-color:#E6E4DF}
+table.ped td.d{background:#F5F4F1;border-color:#E3E1DC}
+table.ped .pn{display:block;font-size:11.5px;color:var(--ink);
+  overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+table.ped .ps{display:block;font-size:9.5px;color:var(--ink3);margin-top:1px;
+  overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+table.ped td.r4 .pn{font-size:13px;font-weight:600}
+table.ped td.r2 .pn{font-size:12px}
+
+/* ---------- 買い目（投票シートの形） ---------- */
+details.tk{margin:10px 0 0;border:1px solid var(--line);border-radius:6px;overflow:hidden;background:var(--panel)}
+.tk-band{display:flex;flex-wrap:wrap;gap:4px 14px;align-items:baseline;padding:8px 12px;background:#4F9EA8;color:#fff;cursor:pointer;list-style:none}
+.tk-band::-webkit-details-marker{display:none}
+.tk-band b{font-size:16px;letter-spacing:.04em}
+.tk-band .tk-alt{text-decoration:underline}
+.tk-band .tk-sub{margin-left:auto;font-weight:700}
+.bar.tk-tools{padding:6px 12px 0;margin:0}
+.bar.tk-tools .btn{font-size:11.5px;padding:2px 9px}
+.formres{max-width:780px}
+.tk-head,.tk-row{display:grid;grid-template-columns:minmax(0,1fr) 128px 136px;gap:12px;align-items:center;padding:8px 12px}
+.tk-step{justify-self:center}
+.tk-head{padding:5px 12px;font-size:11px;color:var(--ink3);background:var(--line2)}
+.tk-head span:nth-child(2),.tk-head span:nth-child(4){text-align:right}
+.tk-head span:nth-child(3){text-align:center}
+.tk-row{border-top:1px solid var(--line2)}
+.tk-row.on{background:var(--accent-bg)}
+.tk-left{display:flex;flex-direction:column;gap:3px;min-width:0}
+.tk-horses{display:flex;align-items:flex-end;gap:3px;flex-wrap:wrap}
+.tk-horse{display:flex;flex-direction:column;align-items:center;min-width:34px}
+.tk-mark{font-size:14px;line-height:17px;height:17px;color:var(--ink)}
+.wk.tk-num{width:32px;height:32px;border-radius:4px;font-size:16px;border:1px solid var(--line)}
+.tk-names{font-size:12px;color:var(--ink2);line-height:1.4}
+.tk-sep{color:var(--ink3);padding:0 1px 8px}
+.tk-odds{display:flex;flex-direction:column;align-items:flex-end;gap:1px;font-variant-numeric:tabular-nums}
+.tk-odds .meta{white-space:nowrap}
+.tk-odds b{font-size:17px}
+.tk-step{display:flex;align-items:center;gap:6px}
+.tk-pm{width:34px;height:34px;border-radius:50%;border:1px solid var(--ink3);background:var(--panel);font-size:18px;line-height:1;cursor:pointer;color:var(--ink2)}
+.tk-pm:hover{border-color:var(--ink)}
+.tk-in{width:64px;height:40px;text-align:right;font-size:17px;font-weight:600;border:1px solid var(--ink3);border-radius:4px;padding:0 6px;background:#fff;font-variant-numeric:tabular-nums}
+.tk-00{font-size:14px;font-weight:600;margin-left:-3px}
+.tk-pay{display:flex;flex-direction:column;align-items:flex-end;font-variant-numeric:tabular-nums}
+.tk-pay b{font-size:16px}
+.tk-pay .pos{color:var(--accent);font-weight:700}
+.tk-pay .neg{color:var(--neg);font-weight:600}
+.tk-total{position:sticky;bottom:0;display:flex;align-items:center;justify-content:center;gap:6px;margin:12px -12px -12px;padding:10px 12px;
+  background:var(--panel);border-top:2px solid var(--accent);font-size:15px;z-index:5}
+.tk-total b{color:var(--accent);font-size:17px}
+.tk-total .btn{margin-left:14px;font-size:11.5px}
+.tk-pay .meta{color:var(--ink2)}
+@media (max-width:620px){.tk-head{display:none}
+  .tk-row{grid-template-columns:minmax(0,1fr) auto;grid-template-areas:"left odds" "left pay";row-gap:2px}
+  .tk-left{grid-area:left}.tk-odds{grid-area:odds}.tk-pay{grid-area:pay;align-items:flex-end}}
+
+/* 血統エンジンの印と資料の3着内率（2026-10-24 ユーザー指定で市場より前に出す） */
+.aim.engine{background:var(--accent);color:#fff;border-color:var(--accent)}
+.sub.md{color:var(--accent);font-weight:600}
+
+/* ---------- 予想の表（誰の予想か・何を参照したか） 2026-10-25 ---------- */
+.preds{margin:10px 12px 14px;background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:10px 14px 6px}
+.preds h3{margin:0 0 6px;font-size:13px;color:var(--ink2);font-weight:600}
+.pred{display:grid;grid-template-columns:150px minmax(0,1fr) auto;grid-template-areas:"who marks act" "who refs act" "why why why";
+  gap:2px 14px;padding:9px 0;border-top:1px solid var(--line2)}
+.pred:first-of-type{border-top:0}
+.pred .who{grid-area:who;display:flex;flex-direction:column}
+.pred .who b{font-size:14px}
+.pred .who .ver{font-size:11px;color:var(--ink3);line-height:1.4}
+.pred.p-saved .who b{color:var(--accent)}
+.pmarks{grid-area:marks;display:flex;flex-wrap:wrap;gap:4px 10px;font-size:13.5px}
+.pm i{font-style:normal;font-weight:700;margin-right:2px;color:var(--accent)}
+.pm.x{color:var(--ink3);text-decoration:line-through}
+.pm.x i{color:var(--neg)}
+.pkill{display:inline-flex;flex-wrap:wrap;gap:4px 10px;align-items:baseline;padding-left:10px;border-left:1px solid var(--line)}
+.refs{grid-area:refs;margin:2px 0 0;padding-left:16px;font-size:11.5px;color:var(--ink2)}
+.refs li{margin:1px 0}
+.pact{grid-area:act;align-self:center}
+.pred .why{grid-area:why;margin-top:4px}
+.pred .why summary{font-size:12px;color:var(--accent);cursor:pointer}
+@media (max-width:640px){.pred{grid-template-columns:1fr auto;grid-template-areas:"who act" "marks marks" "refs refs" "why why"}}
+/* 馬のカードの印：誰の予想か */
+.chips{display:inline-flex;gap:4px;margin-left:6px}
+.chip{font-size:11px;border-radius:3px;padding:0 6px;border:1px solid var(--line);color:var(--ink2);background:var(--panel);white-space:nowrap}
+.chip.claude{border-color:var(--accent);color:var(--accent);font-weight:700}
+.chip.engine{background:var(--accent-bg);border-color:var(--accent-bg);color:var(--ink)}
+/* 産駒資料の欄 */
+.book h4{margin:12px 0 4px}
+.book h5{margin:10px 0 4px;font-size:12px;color:var(--ink2)}
+.book table.fit td{vertical-align:top}
+.md-est{margin:8px 0 2px}
+.md-est b{color:var(--accent)}
+.book-notes{margin:2px 0;padding-left:18px;font-size:12.5px}
+.book-notes li{margin:2px 0}
+.md-h{margin:12px 0 4px;color:var(--ink)}
+.md-p{margin:3px 0;font-size:12.5px;line-height:1.7}
+.md-li{margin:2px 0 2px 6px;font-size:12.5px}
+.md-q{margin:4px 0;padding:2px 10px;border-left:3px solid var(--line);color:var(--ink2);font-size:12.5px}
+table.pp.md{margin:4px 0 8px}
+
+/* ---------- 新聞の馬柱 2026-10-25 ---------- */
+.paper-wrap{margin:6px 12px 24px;background:var(--panel);border:1px solid var(--line);border-radius:6px}
+table.paper{border-collapse:collapse;min-width:1180px;width:100%;font-size:12px}
+table.paper th{position:sticky;top:0;background:#F2F1EE;color:var(--ink2);font-weight:600;font-size:11.5px;padding:5px 6px;border-bottom:2px solid var(--line);white-space:nowrap;z-index:2}
+table.paper th.mk-h{width:44px;writing-mode:horizontal-tb}
+table.paper td{border-bottom:1px solid var(--line);border-right:1px solid var(--line2);padding:6px;vertical-align:top}
+table.paper tr.row:hover td{background:#FAFAF8}
+table.paper tr.open td{background:var(--accent-bg)}
+table.paper tr.gone td{opacity:.5}
+td.wkc{width:40px}
+td.wkc .wk{width:32px;height:32px;border-radius:4px;font-size:16px}
+td.mkc{width:40px;text-align:center;font-size:20px;font-weight:700;color:var(--ink);vertical-align:middle}
+td.mkc.hon{color:var(--accent)}
+td.mkc.x{color:var(--neg);font-size:15px}
+td.namec{min-width:230px;cursor:pointer}
+td.namec .nm2 b{font-size:15px}
+td.namec .ped{font-size:12px;color:var(--ink);margin:1px 0}
+td.namec .meta{font-size:11px}
+td.namec .yours{margin-top:3px}
+td.namec .badges{margin:2px 0}
+td.oddsc{width:84px;text-align:right}
+td.oddsc b{font-size:17px}
+td.oddsc .sub{display:block;font-size:10.5px;margin-top:2px}
+td.mdc{width:108px}
+td.mdc .mdbig b{font-size:17px;color:var(--accent)}
+/* 2026-11-20 予想オッズの人気で引いた仮の行は点線の下線で区別。人気が出る前は区分ごとの行を小さく並べる */
+td.mdc .mdbig.provisional b{text-decoration:underline dotted;text-underline-offset:3px}
+td.mdc .mdrows{display:flex;flex-wrap:wrap;gap:0 6px;font-size:12px;font-variant-numeric:tabular-nums}
+td.mdc .mdbase{font-variant-numeric:tabular-nums}
+td.mdc .rel{font-size:11.5px;font-variant-numeric:tabular-nums}
+td.mdc .rel.up{color:var(--accent);font-weight:600}
+td.mdc .rel.down{color:var(--neg)}
+td.past{width:118px;font-size:11px;line-height:1.35;color:var(--ink2)}
+td.past .p2{color:var(--ink);font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:116px}
+td.past .p4 b{font-size:15px;color:var(--ink)}
+td.past.top .p4 b{color:var(--accent)}
+td.past.win{background:#F3F8F3}
+td.past.none{background:#FAFAF9}
+/* 中央以外（海外・地方）の走：表示だけ（点・印には入らない）。場名の横に小さく区分（2026-11-27） */
+td.past .rg{margin-left:4px;padding:0 3px;border:1px solid var(--line);border-radius:3px;font-size:10px;color:var(--ink2);background:var(--panel)}
+td.past.abroad{background:#F6F6F3}
+table.pp tr.abroad td{color:var(--ink2)}
+tr.detail-row td{background:var(--bg);padding:4px 8px 12px}
+
+/* ---------- 買い目を組む（フォーメーション・ボックス） 2026-10-25 ---------- */
+.formp{margin:8px 12px 18px;background:var(--panel);border:1px solid var(--accent);border-radius:8px;padding:8px 12px 12px}
+.formtabs{flex-wrap:wrap;gap:6px}
+.formtabs .btn{padding:4px 12px}
+table.formt{width:auto}
+table.formt td{vertical-align:middle;padding:4px 8px}
+table.formt .fname{font-weight:600;white-space:nowrap}
+table.formt th.fm,table.formt td.fm{text-align:center;min-width:44px;color:var(--ink2)}
+table.formt td.fm{font-size:15px;color:var(--ink)}
+table.formt td.fm.x,.tk-mark.x{color:var(--neg)}
+.sib{font-size:11px;color:var(--ink2);margin-top:1px}
+.sib.hi{color:var(--accent);font-weight:600}
+.sexc{font-size:11px;color:var(--accent);font-weight:600;margin-top:1px}
+table.formt tr.picked td{background:#fff7e6}
+
+/* ---------- 買い目を組む：netkeiba の投票画面の形（2026-11-22、見本 web/public/mock/kaime.html の A＋C） ---------- */
+.formp{container-type:inline-size}
+.formp .kb-head{flex-wrap:wrap;gap:6px 10px}
+.formp .kb-views{display:inline-flex;margin-left:auto}
+.formp .kb-grid{display:grid;grid-template-columns:minmax(0,1fr);gap:12px;margin-top:6px}
+@container (min-width:980px){.formp .kb-grid{grid-template-columns:minmax(0,1fr) minmax(300px,380px);align-items:start}
+  .formp .kb-cart{position:sticky;top:calc(var(--hh,45px) + var(--vh,65px) + 8px)}}   /* 見出しとレースのタブの下（stickyVars） */
+.formp .kb-card{min-width:0}
+.kb-tabs{display:flex;align-items:center;gap:0;margin:8px 0 0;overflow-x:auto;scrollbar-width:none}
+.kb-tabs::-webkit-scrollbar{display:none}
+.kb-lab{font-size:11px;color:var(--ink3);margin-right:8px;white-space:nowrap;min-width:52px}
+.kb-tab{border:1px solid var(--line);background:var(--panel);padding:5px 12px;margin-right:-1px;white-space:nowrap;color:var(--ink2);font-weight:600;cursor:pointer}
+.kb-tab:first-of-type{border-radius:5px 0 0 5px}
+.kb-tab:last-of-type{border-radius:0 5px 5px 0;margin-right:0}
+.kb-tab.on{background:var(--ink);border-color:var(--ink);color:#fff;position:relative;z-index:1}
+.kb-tab:disabled{opacity:.45;cursor:default}
+.kb-views .kb-tab{padding:4px 10px;font-size:12px}
+@media (max-width:640px){.kb-tab{padding:5px 8px;font-size:12.5px}.kb-lab{min-width:0;margin-right:6px}
+  .kb-tabs{-webkit-mask-image:linear-gradient(90deg,#000 90%,transparent);mask-image:linear-gradient(90deg,#000 90%,transparent);padding-right:16px}}
+.kb-chips,.kb-opts{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin-top:8px}
+.kb-chip{border:1px solid var(--line);background:var(--panel);border-radius:999px;padding:3px 11px;font-size:12px;color:var(--ink2);white-space:nowrap;cursor:pointer;max-width:100%;overflow:hidden;text-overflow:ellipsis}
+.kb-chip:hover{border-color:var(--ink3)}
+.kb-chip.on{border-color:var(--accent);background:var(--accent-bg);color:#1E5C38;font-weight:600}
+.kb-chip.fill{border-color:var(--accent);color:#1E5C38;font-weight:600}
+.kb-sel{padding:3px 8px;border:1px solid var(--line);border-radius:999px;background:var(--panel);font-size:12px;max-width:180px}
+.kb-note{margin:6px 0 0;font-size:11.5px;color:var(--ink3)}
+.kb-hint{margin:8px 0 0}
+.kb-warn{margin:6px 0 0;padding:5px 9px;border-radius:6px;background:var(--warn-bg);color:var(--warn);font-size:12px}
+.formp table.formt{width:100%;margin-top:8px}
+.formp table.formt td.kb-fav{color:var(--neg);font-weight:700}
+.formp td.kb-fin.top,.kb-fp.top{color:var(--neg);font-weight:700}
+.kb-foot{position:sticky;bottom:0;z-index:5;flex-wrap:wrap;gap:8px 12px;align-items:center;margin:10px -12px 0;padding:9px 12px;
+  background:var(--panel);border-top:1px solid var(--line);box-shadow:0 -4px 12px rgba(31,41,51,.08)}   /* 半透明だと後ろの行が透けた（2026-11-28 スマホで確認）→ 不透明の白 */
+.kb-foot > b{font-size:15px;font-variant-numeric:tabular-nums}
+.kb-unit{display:inline-flex;align-items:center;gap:4px}
+.kb-pm{width:28px;height:28px;border-radius:50%;border:1px solid var(--ink3);background:var(--panel);font-size:16px;line-height:1;color:var(--ink2);padding:0;cursor:pointer}
+.kb-in{width:56px;height:30px;text-align:right;border:1px solid var(--ink3);border-radius:4px;padding:0 6px;font-weight:700;font-size:16px;background:#fff;font-variant-numeric:tabular-nums}   /* 16px 未満だと iPhone は欄を押したときに自動で拡大する（2026-11-23） */
+.kb-00{font-weight:700;margin-left:-2px}
+.kb-sum{font-variant-numeric:tabular-nums}.kb-sum b{font-size:15px}
+.kb-live{font-size:11px;font-variant-numeric:tabular-nums}.kb-live.off{color:var(--warn)}   /* オッズの自動更新の表示（2026-11-28） */
+.kb-pay{font-variant-numeric:tabular-nums}.kb-pay b{font-size:15px}   /* 帯の払戻（押さなくても出す、2026-11-27） */
+.kb-add{margin-left:auto}
+@media (max-width:640px){.kb-add{margin-left:0;flex:1 1 100%;padding:9px}.kb-foot{gap:6px 10px}}
+.kb-axis{flex-wrap:wrap;gap:6px 10px;margin-top:8px}
+.kb-oc{min-width:66px;height:34px;border:1px solid var(--line);border-radius:6px;background:#fff;font-weight:700;font-size:14px;padding:0 7px;text-align:right;
+  font-variant-numeric:tabular-nums;cursor:pointer}
+.kb-oc small{display:block;font-size:9.5px;font-weight:500;color:var(--ink3);line-height:1;margin-top:-1px}
+.kb-oc[aria-pressed="true"]{background:var(--accent);border-color:var(--accent);color:#fff}
+.kb-oc[aria-pressed="true"] small{color:rgba(255,255,255,.85)}
+.kb-oc.hit{box-shadow:inset 0 0 0 2px var(--neg)}
+.kb-oc:disabled{opacity:.4;cursor:default}
+/* 投票内容 */
+.kb-cart{border:1px solid var(--line);border-radius:8px;background:var(--panel);padding:0 0 10px}
+.kb-cart-h{display:flex;align-items:center;gap:10px;padding:8px 12px;border-bottom:1px solid var(--line);background:var(--line2);border-radius:8px 8px 0 0}
+.kb-cart-h b{font-size:13.5px}
+.kb-cart .empty{padding:16px 12px;color:var(--ink3);text-align:center;margin:0}
+.kb-cart > .meta,.kb-cart > .kb-note,.kb-cart > .bar,.kb-cart > .bought{margin-left:12px;margin-right:12px}
+.kb-line{border-bottom:1px solid var(--line2);padding:9px 12px}
+.kb-line-h{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.kb-ty{font-size:11.5px;font-weight:700;padding:1px 7px;border-radius:3px;background:var(--ink);color:#fff;white-space:nowrap}
+.kb-mo{font-size:12px;color:var(--ink2);white-space:nowrap}
+.kb-org{font-size:11px;color:var(--ink3)}
+.kb-x{margin-left:auto;border:0;background:none;color:var(--ink3);font-size:12px;padding:2px 4px;text-decoration:underline;text-underline-offset:2px;cursor:pointer;white-space:nowrap}
+.kb-line-b{display:flex;flex-wrap:wrap;align-items:center;gap:6px 10px;margin-top:6px}
+.kb-pos{display:inline-flex;align-items:center;gap:3px;flex-wrap:wrap}
+.kb-pl{font-size:11px;color:var(--ink3);margin:0 2px 0 4px}
+.kb-u{display:inline-flex;align-items:center;justify-content:center;width:22px;height:22px;border-radius:3px;font-weight:700;font-size:12px;
+  border:1px solid rgba(0,0,0,.14);font-variant-numeric:tabular-nums}
+.kb-combo{display:inline-flex;align-items:center;gap:2px}
+.kb-sep{color:var(--ink3);font-size:12px;padding:0 1px}
+.kb-fp{font-size:9.5px;color:var(--ink3);margin:0 3px 0 1px}
+.kb-line-n{display:flex;flex-wrap:wrap;align-items:center;gap:6px 10px;margin-top:6px;font-variant-numeric:tabular-nums;color:var(--ink2)}
+.kb-line-n b{color:var(--ink);font-size:14px}
+.kb-r{margin-left:auto;text-align:right}
+details.kb-cmb{margin-top:6px}
+details.kb-cmb summary{font-size:11.5px;color:var(--ink2);cursor:pointer}
+.kb-cl{display:grid;grid-template-columns:minmax(0,1fr) auto auto;gap:4px 12px;align-items:center;margin-top:6px;font-variant-numeric:tabular-nums}
+.kb-cl .n{text-align:right}
+.kb-cn{font-size:11px;color:var(--ink3);grid-column:1/-1;margin:-3px 0 3px}
+.kb-hitrow{color:var(--neg);font-weight:700}
+.kb-payb{color:var(--neg);font-weight:800}
+.kb-stamp{display:inline-flex;align-items:center;justify-content:center;width:40px;height:40px;border:2px solid var(--neg);color:var(--neg);border-radius:50%;
+  font-weight:800;font-size:12px;letter-spacing:.06em;transform:rotate(-12deg);flex:none}
+.kb-miss{font-size:11.5px;color:var(--ink3);border:1px solid var(--line);border-radius:3px;padding:0 6px}
+.kb-near{font-size:11.5px;color:var(--warn);background:var(--warn-bg);border-radius:3px;padding:0 6px}
+.kb-cart-sum{display:flex;flex-wrap:wrap;gap:4px 16px;align-items:baseline;padding:9px 12px;background:var(--line2);margin-bottom:8px}
+.kb-cart-sum b{font-size:15px;font-variant-numeric:tabular-nums}
+.kb-cart-sum .plus{color:var(--accent)}.kb-cart-sum .minus{color:var(--neg)}
+table.formt th.colh{text-align:center;min-width:58px;padding-left:4px;padding-right:4px}
+table.formt th.colh .mini{display:inline-block;font-size:11px;font-weight:400;border:1px solid var(--line);border-radius:3px;padding:1px 7px;margin:3px 2px 0;cursor:pointer;color:var(--ink2);background:#fff}
+.tk-others{display:flex;flex-wrap:wrap;gap:6px 12px;align-items:center;margin-top:10px;padding:8px 10px;border:1px dashed var(--line);border-radius:6px}
+table.formt td.pickc{text-align:center}
+button.pick{width:38px;height:32px;border:1px solid var(--ink3);border-radius:5px;background:#fff;font-size:16px;font-weight:700;color:var(--accent);cursor:pointer}
+button.pick.on{background:var(--accent);border-color:var(--accent);color:#fff}
+.formfoot{margin-top:8px;align-items:center}
+.formfoot b{font-size:15px}
+
+/* 予想の表の参照・レースの選定の説明は開いたときだけ（2026-10-31 画面の整理） */
+details.refs{padding-left:0}
+details.refs summary{font-size:11.5px;color:var(--ink3);cursor:pointer;width:max-content}
+.refl{margin:2px 0 4px;padding-left:16px;font-size:11.5px;color:var(--ink2)}
+.refl li{margin:1px 0}
+details.participation summary{font-size:13px;font-weight:600;cursor:pointer}
+details.participation[open] summary{margin-bottom:5px}
+
+/* ---------- 過去の結果（2026-11-09） ---------- */
+.past .bar select{padding:4px 8px;border:1px solid var(--line);border-radius:5px;background:var(--bg);max-width:100%;min-width:0;font-variant-numeric:tabular-nums}
+.past .bar .btn.nav{padding:4px 9px;line-height:1.2}
+.past-note{margin:0 16px 6px}
+.past-list{padding:0 16px 24px}
+details.past-race{margin:6px 0;border:1px solid var(--line);border-radius:6px;background:var(--panel)}
+details.past-race[open]{border-color:var(--ink3)}
+.past-sum{cursor:pointer;padding:7px 10px;display:flex;flex-wrap:wrap;gap:4px 8px;align-items:baseline;line-height:1.5}
+.past-sum b{font-variant-numeric:tabular-nums;min-width:48px}
+.past-sum .past-top{flex-basis:100%;color:var(--ink);font-size:12px}
+.past-body{padding:2px 10px 8px;border-top:1px solid var(--line2)}
+.past-corners{margin:0 0 8px}
+.past-corners p{margin:1px 0;font-variant-numeric:tabular-nums;word-break:break-all}
+table.past-pay{width:auto;min-width:320px}
+.past-body .status-note{margin:5px 0}
+.past-sum::-webkit-details-marker{display:none}
+.past-sum::before{content:"▸";color:var(--ink3);width:10px}
+details.past-race[open]>.past-sum::before{content:"▾"}
+
+/* ---------- 書籍の種牡馬ランク（2026-11-09・参考） ---------- */
+.sire-rank .knowledge{margin-top:4px}
+.meta.rank-on{color:var(--ink2)}
+
+/* ---------- 印・金額を Mac に保存できなかったときの小さな知らせ（2026-11-21） ---------- */
+/* 画面の隅に重ねるだけ。押す操作のじゃまをしない（pointer-events:none） */
+.usnote{position:fixed;right:10px;bottom:10px;z-index:30;margin:0;max-width:min(360px,calc(100% - 20px));
+  padding:5px 10px;border:1px solid #EBDCC0;border-radius:6px;background:var(--warn-bg);color:var(--warn);
+  font-size:11px;line-height:1.45;pointer-events:none;box-shadow:0 1px 4px rgba(0,0,0,.08)}
+.usnote[hidden]{display:none}
+
+/* ---------- 「買った」の記録と収支（2026-11-21） ---------- */
+.bought{display:flex;flex-direction:column;gap:6px;margin:10px 0 4px;padding:10px 12px;border:1px dashed var(--line);border-radius:8px;background:var(--panel)}
+.bought.done{border-style:solid;border-color:var(--accent);background:var(--accent-bg)}
+.bought .bar{display:flex;flex-wrap:wrap;gap:6px}
+/* JRAネット投票へ（2026-12-05）。「買った」の欄と同じ形 */
+.kb-cart > .jra-box{margin-left:12px;margin-right:12px}
+.jra-box{display:flex;flex-direction:column;gap:6px;margin:10px 0 4px;padding:10px 12px;border:1px solid var(--line);border-radius:8px;background:var(--panel)}
+.jra-h{display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 10px}
+.jra-box p{margin:0}
+.jra-items{margin:0;padding-left:1.4em;display:flex;flex-direction:column;gap:4px}
+.jra-items li{display:flex;flex-wrap:wrap;justify-content:space-between;gap:2px 10px;font-variant-numeric:tabular-nums}
+.jra-items li b{white-space:nowrap}
+.jra-box .bar{display:flex;flex-wrap:wrap;gap:6px}
+.jra-box a.btn{display:inline-block;text-decoration:none}
+.jra-box .kb-note a{margin-left:4px}
+.btn.primary{background:var(--accent);border-color:var(--accent);color:#fff;font-weight:700;padding:7px 14px}
+.btn.primary[disabled]{background:var(--line2);border-color:var(--line);color:var(--ink3);cursor:default}
+.pnl{max-width:760px;margin:0 auto;padding:12px 16px 40px}
+.pnl-head h2{margin:0 0 2px;font-size:20px}
+.pnl-period{display:flex;gap:6px;margin:10px 0}
+.chipbtn{min-height:32px;padding:5px 14px;border:1px solid var(--line);border-radius:999px;background:#fff;color:var(--ink2);font-size:13px;cursor:pointer}
+.chipbtn.on{background:var(--ink);border-color:var(--ink);color:#fff}
+.pnl-cards{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin:6px 0 8px}
+.pnl-card{display:flex;flex-direction:column;gap:2px;padding:8px 10px;border:1px solid var(--line);border-radius:10px;background:var(--panel)}
+.pnl-card span{font-size:11px;color:var(--ink2)}
+.pnl-card b{font-size:17px}
+.pnl-card.big{grid-column:1/-1}
+.pnl-card.big b{font-size:28px;line-height:1.2}
+.pnl-card.big.plus b,.pnl-net.plus{color:var(--accent)}
+.pnl-card.big.minus b,.pnl-net.minus{color:var(--neg)}
+.pnl-day{margin:14px 0;border:1px solid var(--line);border-radius:10px;background:var(--panel);overflow:hidden}
+.pnl-dayhead{display:flex;align-items:baseline;gap:8px;padding:9px 12px;border-bottom:1px solid var(--line);background:#F2F1EE}
+.pnl-dayhead .pnl-net{margin-left:auto}
+.pnl-race{display:flex;align-items:center;gap:8px;width:100%;min-height:44px;padding:10px 12px;border:0;border-bottom:1px solid var(--line2);background:none;color:var(--ink);font:inherit;text-align:left;cursor:pointer}
+.pnl-race:last-child{border-bottom:0}
+.pnl-label{flex:1;min-width:0;overflow:hidden;font-weight:600;text-overflow:ellipsis;white-space:nowrap}
+.pnl-amt{color:var(--ink2);font-size:12px;white-space:nowrap}
+.pnl-race .pnl-net{min-width:84px;text-align:right}
+.pnl-bets{padding:4px 12px 10px;border-bottom:1px solid var(--line2);background:#fff}
+.pnl-bet{display:flex;align-items:baseline;gap:8px;padding:4px 0;font-size:13px}
+.pnl-bet b{margin-left:auto;font-size:12px}
+.pnl-bet.hit b{color:var(--accent)}.pnl-bet.miss b{color:var(--ink3)}.pnl-bet.refund b{color:var(--warn)}
+@media (max-width:560px){
+  .pnl-cards{grid-template-columns:repeat(2,1fr)}
+  .pnl-race{flex-wrap:wrap;row-gap:2px}
+  .pnl-label{flex-basis:100%}
+  .pnl-amt{flex:1}
+}
+/* 狭い画面の見出し：「収支」（2026-11-21）が増えて「答え合わせ」が2段目に落ちたので、1段に収める。
+   収支を右の組の先頭にし、小さなアイコンを隠して、ボタンの余白を少し詰める（Mac の見た目は不変） */
+@media (max-width:560px){
+  header{gap:6px}
+  header img{display:none}
+  header #pnl{order:1;margin-left:auto}
+  header #past{margin-left:0}
+  header #pnl,header #past,header #score{padding:4px 8px}
+}
+/* 厩舎の競馬場別（2026-11-28）：詳細の幅いっぱいに伸ばさない */
+table.pp.tv{width:auto;min-width:0}
+table.pp.tv td,table.pp.tv th{padding:3px 10px;white-space:nowrap}
+/* 買い目を組む（出馬表から選ぶ）の単勝・人気（2026-11-28）：スマホ幅では欄が画面の右外に出て見えなかった。
+   560px 以下は欄を隠して馬名の下に「4.3倍 1人気」を出し、選ぶ欄と印の幅を詰める（三連単の3欄でも馬名まで画面に入る） */
+.kb-wo{display:none}
+table.formt td.fname .kb-nm{display:block}
+@media (max-width:560px){
+  .formp table.formt th.kb-wcol,.formp table.formt td.kb-wcol{display:none}
+  .formp table.formt .kb-wo{display:block;font-size:11.5px;font-weight:400;color:var(--ink2);font-variant-numeric:tabular-nums;line-height:1.25;margin-top:1px}
+  .formp table.formt .kb-wo b{font-size:13px;font-weight:700;color:var(--ink)}
+  .formp table.formt .kb-wo.kb-fav,.formp table.formt .kb-wo.kb-fav b{color:var(--neg)}
+  .formp table.formt td{padding:4px 4px}
+  .formp table.formt th.colh{min-width:46px}
+  .formp table.formt th.fm,.formp table.formt td.fm{min-width:24px}
+  .formp table.formt td.fname{white-space:normal;max-width:9.5em}
+  .formp table.formt td.fname .kb-nm{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:13.5px}
+  .formp button.pick{width:36px}
+  .formp table.formt th.colh{padding-left:2px;padding-right:2px}
+  .formp table.formt th.colh .mini{padding:1px 5px;margin:3px 1px 0}
+}

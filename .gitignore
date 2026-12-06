@@ -1,0 +1,15 @@
+# 手元のデータ・作業記録・個人の記録（公開しない）
+data/
+races/
+ledger/
+plans/
+debug/
+sources/
+theory/
+AGENT.md
+CLAUDE_IMPROVEMENT_INSTRUCTIONS_*.md
+
+__pycache__/
+*.pyc
+.DS_Store
+node_modules/

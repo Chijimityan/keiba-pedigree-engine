@@ -1,0 +1,1933 @@
+[meta]
+source_id = "claude-graded-trends-20261104"
+title = "過去の結果の傾向（2019〜2025年・Claude集計）"
+author = "Claude"
+original = "sources/notes/2026-11-04-graded-trends.md"
+source_loc = "JRA公式の結果ページ（2019〜2025年の各レース・通過順と上がりつき）と手元の全レース5173（netkeiba 2025/11〜2026/6・JRA公式 2026/6〜11）。debug/2026-11-04/graded-trends/"
+source_kind = "ユーザー「他の重賞レースとかも分析しておいて傾向とか」で作った集計。どの数も人気×頭数ごとの率から出した見込みと比べた。"
+target_date_start = "2026-11-07"
+target_date_end = "2026-12-31"
+target_race_name = ["京王杯2歳S", "アルゼンチン共和国杯", "みやこS", "武蔵野S", "デイリー杯2歳S", "エリザベス女王杯", "福島記念", "マイルCS", "東スポ杯2歳S", "京都2歳S", "ジャパンC", "京阪杯", "ステイヤーズS", "鳴尾記念", "チャンピオンズC", "中日新聞杯", "カペラS", "阪神JF", "ターコイズS", "朝日杯FS", "ホープフルS", "阪神C", "有馬記念"]
+caveat = "7回ずつなので、ほとんどの偏りは偶然でも出る。23レース×いくつもの切り口を見たので、偶然でこの差が1%未満のものだけを人気のわりに多い・少ないとした。2020〜22年の京都のレースは阪神、2024年の阪神JF・阪神C・朝日杯FSは京都で行われた回を含む。全項目effect=0/status=needs_dataで、確率・配点・印・消し基準へ反映しない。"
+
+# Claudeの集計。各項目のwhenをそのレースに限定し、採点には使わない（gen_reference.py が作る。手で直さない）。
+
+[[rule]]
+id = "claude-trend2026-01-favorite"
+claim = "京王杯2歳Sの1番人気は2019〜2025年の7回で3-0-0-4。3着内3回は人気からの見込み4.6回と比べて人気どおり。6番人気以下は67頭中9頭が3着内（見込み5.9頭）で人気どおり。"
+confidence = "low"
+derived = true
+kind = "race_reference"
+effect = 0
+status = "needs_data"
+source_loc = "Claude集計：JRA公式の結果（2019〜2025年）と手元の全レース、debug/2026-11-04/graded-trends/trends.txt"
+when = { race_name = ["京王杯2歳S"], surface = "芝", distance_min = 1400, distance_max = 1400 }
+missing = "今年の単勝オッズ（1番人気の信頼度はオッズでほぼ決まる。2026-11-04 fav-md）。"
+
+[[rule]]
+id = "claude-trend2026-01-frame"
+claim = "京王杯2歳Sの3着内は1〜4枠7頭（人気からの見込み8.6頭）・5〜8枠14頭（12.5頭）で、人気どおり。同じコース（東京芝1400）の手元の全レース95Rでは、1〜4枠が人気のわりに0.96倍・5〜8枠1.02倍で、枠の差は見えない。"
+confidence = "low"
+derived = true
+kind = "race_reference"
+effect = 0
+status = "needs_data"
+source_loc = "Claude集計：JRA公式の結果（2019〜2025年）と手元の全レース、debug/2026-11-04/graded-trends/trends.txt"
+when = { race_name = ["京王杯2歳S"], surface = "芝", distance_min = 1400, distance_max = 1400 }
+missing = "今年の確定枠順・当日の馬場の内外の偏り。"
+
+[[rule]]
+id = "claude-trend2026-01-position"
+claim = "4角で前の1/3にいた馬の3着内は12頭（人気からの見込み10.4頭、1.15倍）、後ろの1/3は2頭（3.9頭、0.51倍）。どのレースでも前にいた馬は人気のわりに来る（手元の全レースで前1.24倍・後ろ0.50倍）ので、それと比べるとほかのレースとほぼ同じ形。同じコースの全レース64Rでは前1.25倍・後ろ0.43倍で、ほかのコースとほぼ同じ形。上がり3Fが最速だった馬は2-2-2-2（手元の全レースでは3着内66%）。"
+confidence = "low"
+derived = true
+kind = "race_reference"
+effect = 0
+status = "needs_data"
+source_loc = "Claude集計：JRA公式の結果（2019〜2025年）と手元の全レース、debug/2026-11-04/graded-trends/trends.txt"
+when = { race_name = ["京王杯2歳S"], surface = "芝", distance_min = 1400, distance_max = 1400 }
+missing = "各馬のふだんの位置取り（先行か差しか）と、今年の先行馬の数。4角の位置は走ったあとに分かる数なので、そのまま予想には使えない。"
+
+[[rule]]
+id = "claude-trend2026-01-age_sex"
+claim = "3着内の数（年齢・性別ごと、人気からの見込みと比べて）：牝馬 27頭中4頭（見込み4.8）。どれも人気どおり。"
+confidence = "low"
+derived = true
+kind = "race_reference"
+effect = 0
+status = "needs_data"
+source_loc = "Claude集計：JRA公式の結果（2019〜2025年）と手元の全レース、debug/2026-11-04/graded-trends/trends.txt"
+when = { race_name = ["京王杯2歳S"], surface = "芝", distance_min = 1400, distance_max = 1400 }
+missing = "今年の出走馬の年齢・性別。年齢の差の多くは、その年齢の馬の人気にもう入っている。"
+
+[[rule]]
+id = "claude-trend2026-01-jockey_sire"
+claim = "3着内2回以上の騎手：戸崎 圭太 4回・C.ルメール 3回・横山 武史 2回。勝ち馬の父：タートルボウル・ダイワメジャー・ロードカナロア・ディスクリートキャット・スワーヴリチャード・タワーオブロンドン・ブリックスアンドモルタル。どちらも数えただけで、人気と比べていない。"
+confidence = "low"
+derived = true
+kind = "race_reference"
+effect = 0
+status = "needs_data"
+source_loc = "Claude集計：JRA公式の結果（2019〜2025年）と手元の全レース、debug/2026-11-04/graded-trends/trends.txt"
+when = { race_name = ["京王杯2歳S"], surface = "芝", distance_min = 1400, distance_max = 1400 }
+missing = "今年の騎手・父。7回では騎手や父の差は人気と分けられない。"
+
+[[rule]]
+id = "claude-trend2026-01-prep"
+claim = "前走（2019〜2025年の3着内21頭）：着順は1着 12頭・2〜3着 4頭・4〜5着 3頭・6着以下 2頭、クラスは新馬・未勝利 8頭・条件戦・OP 7頭・重賞 6頭。前走の着順・人気・クラス・距離・間隔・キャリアで分けて人気からの見込みと比べると、どれも偶然の幅（いちばん差が大きいのは前走着順＝4〜5着の8走中3頭・見込み0.9、偶然でこの差以上8%）。"
+confidence = "low"
+derived = true
+kind = "race_reference"
+effect = 0
+status = "needs_data"
+source_loc = "Claude集計：JRA公式の結果（2019〜2025年）と手元の全レース、debug/2026-11-04/graded-trends/trends.txt"
+when = { race_name = ["京王杯2歳S"], surface = "芝", distance_min = 1400, distance_max = 1400 }
+missing = "今年の登録馬の前走・間隔。過去の出走馬の前走はJRA公式の馬のページの戦績から。"
+
+[[rule]]
+id = "claude-trend2026-01-blood"
+claim = "父系ごとの3着内（人気からの見込み）：サンデー系 38走中7頭（見込み7.3）・キングマンボ系 13走中4頭（見込み1.6）・ミスタープロスペクター系 11走中1頭（見込み2.3）・ロベルト系 11走中2頭（見込み3.6）・ストームキャット系 10走中2頭（見込み1.8）。3着内2回以上の父：エピファネイア 5走中2頭（見込み1.2）・ロードカナロア 4走中2頭（見込み1.0）・リオンディーズ 2走中2頭（見込み0.2）。母の父：ディープインパクト 10走中5頭（見込み2.9）・スペシャルウィーク 4走中3頭（見込み1.3）・ヴィクトワールピサ 2走中2頭（見込み0.5）。7回では父・母の父ごとの走数が少なく、どれも偶然と区別できない。23レースをまとめると、人気のわりに多いのは母の父スペシャルウィーク（54走中19頭・見込み11.0）だけ。ただし20走以上の63組を見たうちの1つで、偶然でも1つ前後は出る数。（父が分かったのは102走中102走）"
+confidence = "low"
+derived = true
+kind = "race_reference"
+effect = 0
+status = "needs_data"
+source_loc = "Claude集計：JRA公式の結果（2019〜2025年）と手元の全レース、debug/2026-11-04/graded-trends/trends.txt"
+when = { race_name = ["京王杯2歳S"], surface = "芝", distance_min = 1400, distance_max = 1400 }
+missing = "今年の出走馬の父・母の父。父系の分類は scripts/sireline.py（父方をさかのぼって最初に当たった始祖）。"
+
+[[rule]]
+id = "claude-trend2026-01-weather"
+claim = "7回の馬場：良6回・稍重1回。道悪だった回の1番人気：2024年（小雨稍重）4着。手元の芝の全レースでは、重・不良（101R）の1番人気が人気のわりに0.81倍（偶然でこの差以上1%）・6番人気以下1.33倍（1%未満）・1〜4枠1.20倍（1%未満）＝芝の道悪は人気薄と内枠が来やすい。稍重は人気どおり。"
+confidence = "low"
+derived = true
+kind = "race_reference"
+effect = 0
+status = "needs_data"
+source_loc = "Claude集計：JRA公式の結果（2019〜2025年）と手元の全レース、debug/2026-11-04/graded-trends/trends.txt"
+when = { race_name = ["京王杯2歳S"], surface = "芝", distance_min = 1400, distance_max = 1400 }
+missing = "当日の馬場発表と天気。11〜12月の重賞は良が多く、このレースの道悪の回は少ない。"
+
+[[rule]]
+id = "claude-trend2026-02-favorite"
+claim = "アルゼンチン共和国杯の1番人気は2019〜2025年の7回で2-2-1-2。3着内5回は人気からの見込み4.4回と比べて人気どおり。6番人気以下は81頭中6頭が3着内（見込み6.6頭）で人気どおり。"
+confidence = "low"
+derived = true
+kind = "race_reference"
+effect = 0
+status = "needs_data"
+source_loc = "Claude集計：JRA公式の結果（2019〜2025年）と手元の全レース、debug/2026-11-04/graded-trends/trends.txt"
+when = { race_name = ["アルゼンチン共和国杯"], surface = "芝", distance_min = 2500, distance_max = 2500 }
+missing = "今年の単勝オッズ（1番人気の信頼度はオッズでほぼ決まる。2026-11-04 fav-md）。"
+
+[[rule]]
+id = "claude-trend2026-02-frame"
+claim = "アルゼンチン共和国杯の3着内は1〜4枠9頭（人気からの見込み9.7頭）・5〜8枠13頭（11.5頭）で、人気どおり。同じコース（東京芝2500）の手元の全レース8Rでは、1〜4枠が人気のわりに0.99倍・5〜8枠1.07倍で、枠の差は見えない。ただしレース数は少ない。"
+confidence = "low"
+derived = true
+kind = "race_reference"
+effect = 0
+status = "needs_data"
+source_loc = "Claude集計：JRA公式の結果（2019〜2025年）と手元の全レース、debug/2026-11-04/graded-trends/trends.txt"
+when = { race_name = ["アルゼンチン共和国杯"], surface = "芝", distance_min = 2500, distance_max = 2500 }
+missing = "今年の確定枠順・当日の馬場の内外の偏り。"
+
+[[rule]]
+id = "claude-trend2026-02-position"
+claim = "4角で前の1/3にいた馬の3着内は6頭（人気からの見込み8.3頭、0.73倍）、後ろの1/3は3頭（4.5頭、0.67倍）。どのレースでも前にいた馬は人気のわりに来る（手元の全レースで前1.24倍・後ろ0.50倍）ので、それと比べるとほかのレースよりやや差し・追い込みが届くが、偶然の幅（偶然でこの差以上は10%）。上がり3Fが最速だった馬は2-1-1-4（手元の全レースでは3着内66%）。"
+confidence = "low"
+derived = true
+kind = "race_reference"
+effect = 0
+status = "needs_data"
+source_loc = "Claude集計：JRA公式の結果（2019〜2025年）と手元の全レース、debug/2026-11-04/graded-trends/trends.txt"
+when = { race_name = ["アルゼンチン共和国杯"], surface = "芝", distance_min = 2500, distance_max = 2500 }
+missing = "各馬のふだんの位置取り（先行か差しか）と、今年の先行馬の数。4角の位置は走ったあとに分かる数なので、そのまま予想には使えない。"
+
+[[rule]]
+id = "claude-trend2026-02-age_sex"
+claim = "3着内の数（年齢・性別ごと、人気からの見込みと比べて）：3歳 2頭中1頭（見込み0.8）・4歳 30頭中11頭（見込み9.0）・5歳 35頭中4頭（見込み5.3）・6歳以上 49頭中6頭（見込み6.0）・牝馬 4頭中1頭（見込み0.8）。どれも人気どおり。"
+confidence = "low"
+derived = true
+kind = "race_reference"
+effect = 0
+status = "needs_data"
+source_loc = "Claude集計：JRA公式の結果（2019〜2025年）と手元の全レース、debug/2026-11-04/graded-trends/trends.txt"
+when = { race_name = ["アルゼンチン共和国杯"], surface = "芝", distance_min = 2500, distance_max = 2500 }
+missing = "今年の出走馬の年齢・性別。年齢の差の多くは、その年齢の馬の人気にもう入っている。"
+
+[[rule]]
+id = "claude-trend2026-02-jockey_sire"
+claim = "3着内2回以上の騎手：戸崎 圭太 4回・C.ルメール 4回・岩田 望来 2回・大野 拓弥 2回。勝ち馬の父：オルフェーヴル（2回）・ルーラーシップ・ノヴェリスト・ディープインパクト・キングカメハメハ・ジャスタウェイ。どちらも数えただけで、人気と比べていない。"
+confidence = "low"
+derived = true
+kind = "race_reference"
+effect = 0
+status = "needs_data"
+source_loc = "Claude集計：JRA公式の結果（2019〜2025年）と手元の全レース、debug/2026-11-04/graded-trends/trends.txt"
+when = { race_name = ["アルゼンチン共和国杯"], surface = "芝", distance_min = 2500, distance_max = 2500 }
+missing = "今年の騎手・父。7回では騎手や父の差は人気と分けられない。"
+
+[[rule]]
+id = "claude-trend2026-02-prep"
+claim = "前走（2019〜2025年の3着内22頭）：着順は1着 8頭・2〜3着 5頭・4〜5着 4頭・6着以下 5頭、クラスは条件戦・OP 11頭・重賞 11頭。前走の着順・人気・クラス・距離・間隔で分けて人気からの見込みと比べると、どれも偶然の幅（いちばん差が大きいのは前走クラス＝条件戦・OPの48走中11頭・見込み7.2、偶然でこの差以上14%）。"
+confidence = "low"
+derived = true
+kind = "race_reference"
+effect = 0
+status = "needs_data"
+source_loc = "Claude集計：JRA公式の結果（2019〜2025年）と手元の全レース、debug/2026-11-04/graded-trends/trends.txt"
+when = { race_name = ["アルゼンチン共和国杯"], surface = "芝", distance_min = 2500, distance_max = 2500 }
+missing = "今年の登録馬の前走・間隔。過去の出走馬の前走はJRA公式の馬のページの戦績から。"
+
+[[rule]]
+id = "claude-trend2026-02-weight"
+claim = "斤量（ハンデ）：トップハンデは7回で7走中3頭が3着内（見込み2.9）。前走から斤量が減った馬は49走中12頭（見込み8.6）・増えた馬は21走中3頭（見込み5.7）で、減った方がやや来ているが偶然の幅（偶然でこの差以上22%・24%）。ハンデ重賞4レース（アルゼンチン共和国杯・福島記念・中日新聞杯・ターコイズS）をまとめても、トップハンデ1.23倍・0.5〜2kg軽い0.87倍・2.5kg以上軽い1.10倍で人気どおり。"
+confidence = "low"
+derived = true
+kind = "race_reference"
+effect = 0
+status = "needs_data"
+source_loc = "Claude集計：JRA公式の結果（2019〜2025年）と手元の全レース、debug/2026-11-04/graded-trends/trends.txt"
+when = { race_name = ["アルゼンチン共和国杯"], surface = "芝", distance_min = 2500, distance_max = 2500 }
+missing = "今年の各馬の斤量と、その前走の斤量。"
+
+[[rule]]
+id = "claude-trend2026-02-blood"
+claim = "父系ごとの3着内（人気からの見込み）：サンデー系 69走中11頭（見込み11.9）・キングマンボ系 23走中6頭（見込み5.3）・ロベルト系 9走中3頭（見込み1.7）。3着内2回以上の父：ハーツクライ 14走中3頭（見込み2.0）・キングカメハメハ 9走中3頭（見込み1.9）・スクリーンヒーロー 6走中3頭（見込み1.6）・オルフェーヴル 8走中2頭（見込み1.8）・ノヴェリスト 3走中2頭（見込み0.7）。母の父：ディープインパクト 9走中4頭（見込み2.2）・シンボリクリスエス 7走中4頭（見込み1.9）・クロフネ 4走中2頭（見込み0.5）・ロージズインメイ 4走中2頭（見込み0.9）。7回では父・母の父ごとの走数が少なく、どれも偶然と区別できない。23レースをまとめると、人気のわりに多いのは母の父スペシャルウィーク（54走中19頭・見込み11.0）だけ。ただし20走以上の63組を見たうちの1つで、偶然でも1つ前後は出る数。（父が分かったのは116走中116走）"
+confidence = "low"
+derived = true
+kind = "race_reference"
+effect = 0
+status = "needs_data"
+source_loc = "Claude集計：JRA公式の結果（2019〜2025年）と手元の全レース、debug/2026-11-04/graded-trends/trends.txt"
+when = { race_name = ["アルゼンチン共和国杯"], surface = "芝", distance_min = 2500, distance_max = 2500 }
+missing = "今年の出走馬の父・母の父。父系の分類は scripts/sireline.py（父方をさかのぼって最初に当たった始祖）。"
+
+[[rule]]
+id = "claude-trend2026-02-weather"
+claim = "7回の馬場：良7回。手元の芝の全レースでは、重・不良（101R）の1番人気が人気のわりに0.81倍（偶然でこの差以上1%）・6番人気以下1.33倍（1%未満）・1〜4枠1.20倍（1%未満）＝芝の道悪は人気薄と内枠が来やすい。稍重は人気どおり。"
+confidence = "low"
+derived = true
+kind = "race_reference"
+effect = 0
+status = "needs_data"
+source_loc = "Claude集計：JRA公式の結果（2019〜2025年）と手元の全レース、debug/2026-11-04/graded-trends/trends.txt"
+when = { race_name = ["アルゼンチン共和国杯"], surface = "芝", distance_min = 2500, distance_max = 2500 }
+missing = "当日の馬場発表と天気。11〜12月の重賞は良が多く、このレースの道悪の回は少ない。"
+
+[[rule]]
+id = "claude-trend2026-03-favorite"
+claim = "みやこSの1番人気は2019〜2025年の7回で2-0-1-4。3着内3回は人気からの見込み4.5回と比べて人気どおり。6番人気以下は67頭中11頭が3着内（見込み5.9頭）で人気のわりにやや多いが、偶然の幅（偶然でこの差以上は5%）。"
+confidence = "low"
+derived = true
+kind = "race_reference"
+effect = 0
+status = "needs_data"
+source_loc = "Claude集計：JRA公式の結果（2019〜2025年）と手元の全レース、debug/2026-11-04/graded-trends/trends.txt"
+when = { race_name = ["みやこS"], surface = "ダート", distance_min = 1800, distance_max = 1800 }
+missing = "今年の単勝オッズ（1番人気の信頼度はオッズでほぼ決まる。2026-11-04 fav-md）。"
+
+[[rule]]
+id = "claude-trend2026-03-frame"
+claim = "みやこSの3着内は1〜4枠10頭（人気からの見込み8.7頭）・5〜8枠11頭（12.4頭）で、人気どおり。同じコース（京都ダ1800）の手元の全レース189Rでは、1〜4枠が人気のわりに1.01倍・5〜8枠0.99倍で、枠の差は見えない。"
+confidence = "low"
+derived = true
+kind = "race_reference"
+effect = 0
+status = "needs_data"
+source_loc = "Claude集計：JRA公式の結果（2019〜2025年）と手元の全レース、debug/2026-11-04/graded-trends/trends.txt"
+when = { race_name = ["みやこS"], surface = "ダート", distance_min = 1800, distance_max = 1800 }
+missing = "今年の確定枠順・当日の馬場の内外の偏り。"
+
+[[rule]]
+id = "claude-trend2026-03-position"
+claim = "4角で前の1/3にいた馬の3着内は12頭（人気からの見込み9.5頭、1.26倍）、後ろの1/3は6頭（3.9頭、1.55倍）。どのレースでも前にいた馬は人気のわりに来る（手元の全レースで前1.24倍・後ろ0.50倍）ので、それと比べるとほかのレースよりやや差し・追い込みが届くが、偶然の幅（偶然でこの差以上は1%）。同じコースの全レース106Rでは前1.27倍・後ろ0.42倍で、ほかのコースとほぼ同じ形。上がり3Fが最速だった馬は3-2-2-2（手元の全レースでは3着内66%）。"
+confidence = "low"
+derived = true
+kind = "race_reference"
+effect = 0
+status = "needs_data"
+source_loc = "Claude集計：JRA公式の結果（2019〜2025年）と手元の全レース、debug/2026-11-04/graded-trends/trends.txt"
+when = { race_name = ["みやこS"], surface = "ダート", distance_min = 1800, distance_max = 1800 }
+missing = "各馬のふだんの位置取り（先行か差しか）と、今年の先行馬の数。4角の位置は走ったあとに分かる数なので、そのまま予想には使えない。"
+
+[[rule]]
+id = "claude-trend2026-03-age_sex"
+claim = "3着内の数（年齢・性別ごと、人気からの見込みと比べて）：3歳 9頭中2頭（見込み2.9）・4歳 30頭中6頭（見込み6.8）・5歳 32頭中6頭（見込み6.2）・6歳以上 31頭中7頭（見込み5.2）・牝馬 6頭中1頭（見込み0.9）。どれも人気どおり。"
+confidence = "low"
+derived = true
+kind = "race_reference"
+effect = 0
+status = "needs_data"
+source_loc = "Claude集計：JRA公式の結果（2019〜2025年）と手元の全レース、debug/2026-11-04/graded-trends/trends.txt"
+when = { race_name = ["みやこS"], surface = "ダート", distance_min = 1800, distance_max = 1800 }
+missing = "今年の出走馬の年齢・性別。年齢の差の多くは、その年齢の馬の人気にもう入っている。"
+
+[[rule]]
+id = "claude-trend2026-03-jockey_sire"
+claim = "3着内2回以上の騎手：幸 英明 3回・坂井 瑠星 3回・横山 和生 3回・川田 将雅 2回。勝ち馬の父：キズナ（2回）・カジノドライヴ・ディープスカイ・パイロ・マジェスティックウォリアー・ヘニーヒューズ。どちらも数えただけで、人気と比べていない。"
+confidence = "low"
+derived = true
+kind = "race_reference"
+effect = 0
+status = "needs_data"
+source_loc = "Claude集計：JRA公式の結果（2019〜2025年）と手元の全レース、debug/2026-11-04/graded-trends/trends.txt"
+when = { race_name = ["みやこS"], surface = "ダート", distance_min = 1800, distance_max = 1800 }
+missing = "今年の騎手・父。7回では騎手や父の差は人気と分けられない。"
+
+[[rule]]
+id = "claude-trend2026-03-prep"
+claim = "前走（2019〜2025年の3着内21頭）：着順は1着 4頭・2〜3着 10頭・4〜5着 5頭・6着以下 2頭、クラスは条件戦・OP 9頭・重賞 8頭・地方・海外 4頭。前走の着順・人気・クラス・距離・間隔で分けて人気からの見込みと比べると、どれも偶然の幅（いちばん差が大きいのは間隔＝中9週以上の38走中5頭・見込み9.5、偶然でこの差以上8%）。前走人気不明の22走は低人気に含めず別集計。"
+confidence = "low"
+derived = true
+kind = "race_reference"
+effect = 0
+status = "needs_data"
+source_loc = "Claude集計：JRA公式の結果（2019〜2025年）と手元の全レース、debug/2026-11-04/graded-trends/trends.txt"
+when = { race_name = ["みやこS"], surface = "ダート", distance_min = 1800, distance_max = 1800 }
+missing = "今年の登録馬の前走・間隔。過去の出走馬の前走はJRA公式の馬のページの戦績から。"
+
+[[rule]]
+id = "claude-trend2026-03-blood"
+claim = "父系ごとの3着内（人気からの見込み）：サンデー系 29走中7頭（見込み7.5）・キングマンボ系 19走中2頭（見込み3.0）・エーピーインディ系 17走中6頭（見込み2.9）・ストームキャット系 13走中2頭（見込み2.9）・ミスタープロスペクター系 8走中3頭（見込み2.2）・ロベルト系 5走中1頭（見込み0.5）。3着内2回以上の父：キズナ 5走中3頭（見込み2.0）・シニスターミニスター 3走中2頭（見込み0.3）。母の父：スペシャルウィーク 6走中3頭（見込み1.3）・ブライアンズタイム 6走中2頭（見込み2.1）・マンハッタンカフェ 5走中2頭（見込み1.2）。7回では父・母の父ごとの走数が少なく、どれも偶然と区別できない。23レースをまとめると、人気のわりに多いのは母の父スペシャルウィーク（54走中19頭・見込み11.0）だけ。ただし20走以上の63組を見たうちの1つで、偶然でも1つ前後は出る数。（父が分かったのは102走中102走）"
+confidence = "low"
+derived = true
+kind = "race_reference"
+effect = 0
+status = "needs_data"
+source_loc = "Claude集計：JRA公式の結果（2019〜2025年）と手元の全レース、debug/2026-11-04/graded-trends/trends.txt"
+when = { race_name = ["みやこS"], surface = "ダート", distance_min = 1800, distance_max = 1800 }
+missing = "今年の出走馬の父・母の父。父系の分類は scripts/sireline.py（父方をさかのぼって最初に当たった始祖）。"
+
+[[rule]]
+id = "claude-trend2026-03-weather"
+claim = "7回の馬場：良5回・重・不良2回。道悪だった回の1番人気：2024年（晴重）10着・2025年（小雨不良）7着。手元のダートの全レースでは、稍重・重・不良でも1番人気・人気薄・枠は人気どおり（重・不良255Rで1番人気1.04倍）。"
+confidence = "low"
+derived = true
+kind = "race_reference"
+effect = 0
+status = "needs_data"
+source_loc = "Claude集計：JRA公式の結果（2019〜2025年）と手元の全レース、debug/2026-11-04/graded-trends/trends.txt"
+when = { race_name = ["みやこS"], surface = "ダート", distance_min = 1800, distance_max = 1800 }
+missing = "当日の馬場発表と天気。11〜12月の重賞は良が多く、このレースの道悪の回は少ない。"
+
+[[rule]]
+id = "claude-trend2026-04-favorite"
+claim = "武蔵野Sの1番人気は2019〜2025年の7回で1-2-0-4。3着内3回は人気からの見込み4.4回と比べて人気どおり。6番人気以下は76頭中8頭が3着内（見込み6.3頭）で人気どおり。"
+confidence = "low"
+derived = true
+kind = "race_reference"
+effect = 0
+status = "needs_data"
+source_loc = "Claude集計：JRA公式の結果（2019〜2025年）と手元の全レース、debug/2026-11-04/graded-trends/trends.txt"
+when = { race_name = ["武蔵野S"], surface = "ダート", distance_min = 1600, distance_max = 1600 }
+missing = "今年の単勝オッズ（1番人気の信頼度はオッズでほぼ決まる。2026-11-04 fav-md）。"
+
+[[rule]]
+id = "claude-trend2026-04-frame"
+claim = "武蔵野Sの3着内は1〜4枠10頭（人気からの見込み10.1頭）・5〜8枠11頭（11.0頭）で、人気どおり。同じコース（東京ダ1600）の手元の全レース199Rでは、1〜4枠が人気のわりに0.97倍・5〜8枠1.02倍で、枠の差は見えない。"
+confidence = "low"
+derived = true
+kind = "race_reference"
+effect = 0
+status = "needs_data"
+source_loc = "Claude集計：JRA公式の結果（2019〜2025年）と手元の全レース、debug/2026-11-04/graded-trends/trends.txt"
+when = { race_name = ["武蔵野S"], surface = "ダート", distance_min = 1600, distance_max = 1600 }
+missing = "今年の確定枠順・当日の馬場の内外の偏り。"
+
+[[rule]]
+id = "claude-trend2026-04-position"
+claim = "4角で前の1/3にいた馬の3着内は7頭（人気からの見込み9.0頭、0.78倍）、後ろの1/3は8頭（5.7頭、1.40倍）。どのレースでも前にいた馬は人気のわりに来る（手元の全レースで前1.24倍・後ろ0.50倍）ので、それと比べるとほかのレースより差し・追い込みが届く（偶然でこの差は1%未満）。同じコースの全レース123Rでは前1.13倍・後ろ0.68倍で、ほかのコースよりやや差し・追い込みが届くが、偶然の幅（偶然でこの差以上は3%）。上がり3Fが最速だった馬は3-3-2-1（手元の全レースでは3着内66%）。"
+confidence = "low"
+derived = true
+kind = "race_reference"
+effect = 0
+status = "needs_data"
+source_loc = "Claude集計：JRA公式の結果（2019〜2025年）と手元の全レース、debug/2026-11-04/graded-trends/trends.txt"
+when = { race_name = ["武蔵野S"], surface = "ダート", distance_min = 1600, distance_max = 1600 }
+missing = "各馬のふだんの位置取り（先行か差しか）と、今年の先行馬の数。4角の位置は走ったあとに分かる数なので、そのまま予想には使えない。"
+
+[[rule]]
+id = "claude-trend2026-04-age_sex"
+claim = "3着内の数（年齢・性別ごと、人気からの見込みと比べて）：3歳 13頭中1頭（見込み3.4）・4歳 28頭中8頭（見込み6.1）・5歳 31頭中4頭（見込み6.0）・6歳以上 39頭中8頭（見込み5.6）・牝馬 1頭中1頭（見込み0.5）。どれも人気どおり。"
+confidence = "low"
+derived = true
+kind = "race_reference"
+effect = 0
+status = "needs_data"
+source_loc = "Claude集計：JRA公式の結果（2019〜2025年）と手元の全レース、debug/2026-11-04/graded-trends/trends.txt"
+when = { race_name = ["武蔵野S"], surface = "ダート", distance_min = 1600, distance_max = 1600 }
+missing = "今年の出走馬の年齢・性別。年齢の差の多くは、その年齢の馬の人気にもう入っている。"
+
+[[rule]]
+id = "claude-trend2026-04-jockey_sire"
+claim = "3着内2回以上の騎手：横山 典弘 2回・三浦 皇成 2回・戸崎 圭太 2回・川田 将雅 2回。勝ち馬の父：スタチューオブリバティ・ゴールドアリュール・トビーズコーナー・オルフェーヴル・シニスターミニスター・ロードカナロア・American Pharoah。どちらも数えただけで、人気と比べていない。"
+confidence = "low"
+derived = true
+kind = "race_reference"
+effect = 0
+status = "needs_data"
+source_loc = "Claude集計：JRA公式の結果（2019〜2025年）と手元の全レース、debug/2026-11-04/graded-trends/trends.txt"
+when = { race_name = ["武蔵野S"], surface = "ダート", distance_min = 1600, distance_max = 1600 }
+missing = "今年の騎手・父。7回では騎手や父の差は人気と分けられない。"
+
+[[rule]]
+id = "claude-trend2026-04-blood"
+claim = "父系ごとの3着内（人気からの見込み）：ストームキャット系 25走中3頭（見込み5.3）・キングマンボ系 23走中8頭（見込み4.4）・サンデー系 23走中5頭（見込み4.4）・ミスタープロスペクター系 15走中2頭（見込み1.7）・エーピーインディ系 11走中1頭（見込み2.1）。3着内2回以上の父：ロードカナロア 8走中3頭（見込み2.0）・キングカメハメハ 8走中3頭（見込み1.2）・ヘニーヒューズ 14走中2頭（見込み3.6）・トビーズコーナー 2走中2頭（見込み0.5）。母の父：スペシャルウィーク 7走中3頭（見込み1.5）・サンデーサイレンス 6走中2頭（見込み0.9）。7回では父・母の父ごとの走数が少なく、どれも偶然と区別できない。23レースをまとめると、人気のわりに多いのは母の父スペシャルウィーク（54走中19頭・見込み11.0）だけ。ただし20走以上の63組を見たうちの1つで、偶然でも1つ前後は出る数。（父が分かったのは111走中111走）"
+confidence = "low"
+derived = true
+kind = "race_reference"
+effect = 0
+status = "needs_data"
+source_loc = "Claude集計：JRA公式の結果（2019〜2025年）と手元の全レース、debug/2026-11-04/graded-trends/trends.txt"
+when = { race_name = ["武蔵野S"], surface = "ダート", distance_min = 1600, distance_max = 1600 }
+missing = "今年の出走馬の父・母の父。父系の分類は scripts/sireline.py（父方をさかのぼって最初に当たった始祖）。"
+
+[[rule]]
+id = "claude-trend2026-04-weather"
+claim = "7回の馬場：良6回・稍重1回。道悪だった回の1番人気：2021年（晴稍重）6着。手元のダートの全レースでは、稍重・重・不良でも1番人気・人気薄・枠は人気どおり（重・不良255Rで1番人気1.04倍）。"
+confidence = "low"
+derived = true
+kind = "race_reference"
+effect = 0
+status = "needs_data"
+source_loc = "Claude集計：JRA公式の結果（2019〜2025年）と手元の全レース、debug/2026-11-04/graded-trends/trends.txt"
+when = { race_name = ["武蔵野S"], surface = "ダート", distance_min = 1600, distance_max = 1600 }
+missing = "当日の馬場発表と天気。11〜12月の重賞は良が多く、このレースの道悪の回は少ない。"
+
+[[rule]]
+id = "claude-trend2026-05-favorite"
+claim = "デイリー杯2歳Sの1番人気は2019〜2025年の7回で5-1-1-0。3着内7回は人気からの見込み5.3回と比べて人気どおり。6番人気以下は27頭中5頭が3着内（見込み3.3頭）で人気どおり。"
+confidence = "low"
+derived = true
+kind = "race_reference"
+effect = 0
+status = "needs_data"
+source_loc = "Claude集計：JRA公式の結果（2019〜2025年）と手元の全レース、debug/2026-11-04/graded-trends/trends.txt"
+when = { race_name = ["デイリー杯2歳S"], surface = "芝", distance_min = 1600, distance_max = 1600 }
+missing = "今年の単勝オッズ（1番人気の信頼度はオッズでほぼ決まる。2026-11-04 fav-md）。"
+
+[[rule]]
+id = "claude-trend2026-05-frame"
+claim = "デイリー杯2歳Sの3着内は1〜4枠12頭（人気からの見込み10.2頭）・5〜8枠9頭（10.6頭）で、人気どおり。同じコース（京都芝1600・外回り）の手元の全レース47Rでは、1〜4枠が人気のわりに1.03倍・5〜8枠0.98倍で、枠の差は見えない。"
+confidence = "low"
+derived = true
+kind = "race_reference"
+effect = 0
+status = "needs_data"
+source_loc = "Claude集計：JRA公式の結果（2019〜2025年）と手元の全レース、debug/2026-11-04/graded-trends/trends.txt"
+when = { race_name = ["デイリー杯2歳S"], surface = "芝", distance_min = 1600, distance_max = 1600 }
+missing = "今年の確定枠順・当日の馬場の内外の偏り。"
+
+[[rule]]
+id = "claude-trend2026-05-position"
+claim = "4角で前の1/3にいた馬の3着内は8頭（人気からの見込み10.3頭、0.77倍）、後ろの1/3は6頭（4.2頭、1.43倍）。どのレースでも前にいた馬は人気のわりに来る（手元の全レースで前1.24倍・後ろ0.50倍）ので、それと比べるとほかのレースよりやや差し・追い込みが届くが、偶然の幅（偶然でこの差以上は2%）。同じコースの全レース25Rでは前0.97倍・後ろ0.89倍で、ほかのコースよりやや差し・追い込みが届くが、偶然の幅（偶然でこの差以上は2%）。ただしレース数は少ない。上がり3Fが最速だった馬は5-1-1-0（手元の全レースでは3着内66%）。"
+confidence = "low"
+derived = true
+kind = "race_reference"
+effect = 0
+status = "needs_data"
+source_loc = "Claude集計：JRA公式の結果（2019〜2025年）と手元の全レース、debug/2026-11-04/graded-trends/trends.txt"
+when = { race_name = ["デイリー杯2歳S"], surface = "芝", distance_min = 1600, distance_max = 1600 }
+missing = "各馬のふだんの位置取り（先行か差しか）と、今年の先行馬の数。4角の位置は走ったあとに分かる数なので、そのまま予想には使えない。"
+
+[[rule]]
+id = "claude-trend2026-05-age_sex"
+claim = "3着内の数（年齢・性別ごと、人気からの見込みと比べて）：牝馬 11頭中2頭（見込み4.1）。どれも人気どおり。"
+confidence = "low"
+derived = true
+kind = "race_reference"
+effect = 0
+status = "needs_data"
+source_loc = "Claude集計：JRA公式の結果（2019〜2025年）と手元の全レース、debug/2026-11-04/graded-trends/trends.txt"
+when = { race_name = ["デイリー杯2歳S"], surface = "芝", distance_min = 1600, distance_max = 1600 }
+missing = "今年の出走馬の年齢・性別。年齢の差の多くは、その年齢の馬の人気にもう入っている。"
+
+[[rule]]
+id = "claude-trend2026-05-jockey_sire"
+claim = "3着内2回以上の騎手：松山 弘平 3回・武 豊 2回・川田 将雅 2回・坂井 瑠星 2回。勝ち馬の父：ディープインパクト（2回）・リアルスティール（2回）・ダイワメジャー・Palace Malice・ロードカナロア。どちらも数えただけで、人気と比べていない。"
+confidence = "low"
+derived = true
+kind = "race_reference"
+effect = 0
+status = "needs_data"
+source_loc = "Claude集計：JRA公式の結果（2019〜2025年）と手元の全レース、debug/2026-11-04/graded-trends/trends.txt"
+when = { race_name = ["デイリー杯2歳S"], surface = "芝", distance_min = 1600, distance_max = 1600 }
+missing = "今年の騎手・父。7回では騎手や父の差は人気と分けられない。"
+
+[[rule]]
+id = "claude-trend2026-05-blood"
+claim = "父系ごとの3着内（人気からの見込み）：サンデー系 27走中10頭（見込み9.1）・キングマンボ系 10走中4頭（見込み4.9）・ロベルト系 7走中3頭（見込み2.4）・ミスタープロスペクター系 5走中1頭（見込み1.8）・ストームキャット系 5走中1頭（見込み0.8）。3着内2回以上の父：ロードカナロア 4走中2頭（見込み2.2）・リアルスティール 3走中2頭（見込み1.5）・ディープインパクト 3走中2頭（見込み1.6）・スクリーンヒーロー 2走中2頭（見込み0.6）・ダイワメジャー 2走中2頭（見込み1.5）。母の父：ディープインパクト 4走中4頭（見込み1.5）・Unbridled's Song 3走中2頭（見込み1.5）・ルーラーシップ 2走中2頭（見込み0.5）。7回では父・母の父ごとの走数が少なく、どれも偶然と区別できない。23レースをまとめると、人気のわりに多いのは母の父スペシャルウィーク（54走中19頭・見込み11.0）だけ。ただし20走以上の63組を見たうちの1つで、偶然でも1つ前後は出る数。（父が分かったのは62走中62走）"
+confidence = "low"
+derived = true
+kind = "race_reference"
+effect = 0
+status = "needs_data"
+source_loc = "Claude集計：JRA公式の結果（2019〜2025年）と手元の全レース、debug/2026-11-04/graded-trends/trends.txt"
+when = { race_name = ["デイリー杯2歳S"], surface = "芝", distance_min = 1600, distance_max = 1600 }
+missing = "今年の出走馬の父・母の父。父系の分類は scripts/sireline.py（父方をさかのぼって最初に当たった始祖）。"
+
+[[rule]]
+id = "claude-trend2026-05-weather"
+claim = "7回の馬場：良6回・稍重1回。道悪だった回の1番人気：2023年（曇稍重）1着。手元の芝の全レースでは、重・不良（101R）の1番人気が人気のわりに0.81倍（偶然でこの差以上1%）・6番人気以下1.33倍（1%未満）・1〜4枠1.20倍（1%未満）＝芝の道悪は人気薄と内枠が来やすい。稍重は人気どおり。"
+confidence = "low"
+derived = true
+kind = "race_reference"
+effect = 0
+status = "needs_data"
+source_loc = "Claude集計：JRA公式の結果（2019〜2025年）と手元の全レース、debug/2026-11-04/graded-trends/trends.txt"
+when = { race_name = ["デイリー杯2歳S"], surface = "芝", distance_min = 1600, distance_max = 1600 }
+missing = "当日の馬場発表と天気。11〜12月の重賞は良が多く、このレースの道悪の回は少ない。"
+
+[[rule]]
+id = "claude-trend2026-06-favorite"
+claim = "エリザベス女王杯の1番人気は2019〜2025年の7回で3-0-1-3。3着内4回は人気からの見込み4.3回と比べて人気どおり。6番人気以下は84頭中7頭が3着内（見込み6.8頭）で人気どおり。"
+confidence = "low"
+derived = true
+kind = "race_reference"
+effect = 0
+status = "needs_data"
+source_loc = "Claude集計：JRA公式の結果（2019〜2025年）と手元の全レース、debug/2026-11-04/graded-trends/trends.txt"
+when = { race_name = ["エリザベス女王杯"], surface = "芝", distance_min = 2200, distance_max = 2200 }
+missing = "今年の単勝オッズ（1番人気の信頼度はオッズでほぼ決まる。2026-11-04 fav-md）。"
+
+[[rule]]
+id = "claude-trend2026-06-frame"
+claim = "エリザベス女王杯の3着内は1〜4枠10頭（人気からの見込み11.2頭）・5〜8枠11頭（9.8頭）で、人気どおり。同じコース（京都芝2200・外回り）の手元の全レース23Rでは、1〜4枠が人気のわりに0.95倍・5〜8枠1.04倍で、枠の差は見えない。ただしレース数は少ない。"
+confidence = "low"
+derived = true
+kind = "race_reference"
+effect = 0
+status = "needs_data"
+source_loc = "Claude集計：JRA公式の結果（2019〜2025年）と手元の全レース、debug/2026-11-04/graded-trends/trends.txt"
+when = { race_name = ["エリザベス女王杯"], surface = "芝", distance_min = 2200, distance_max = 2200 }
+missing = "今年の確定枠順・当日の馬場の内外の偏り。"
+
+[[rule]]
+id = "claude-trend2026-06-position"
+claim = "4角で前の1/3にいた馬の3着内は9頭（人気からの見込み11.4頭、0.79倍）、後ろの1/3は3頭（3.3頭、0.92倍）。どのレースでも前にいた馬は人気のわりに来る（手元の全レースで前1.24倍・後ろ0.50倍）ので、それと比べるとほかのレースよりやや差し・追い込みが届くが、偶然の幅（偶然でこの差以上は8%）。同じコースの全レース13Rでは前1.24倍・後ろ0.15倍で、ほかのコースとほぼ同じ形。ただしレース数は少ない。上がり3Fが最速だった馬は4-1-1-4（手元の全レースでは3着内66%）。"
+confidence = "low"
+derived = true
+kind = "race_reference"
+effect = 0
+status = "needs_data"
+source_loc = "Claude集計：JRA公式の結果（2019〜2025年）と手元の全レース、debug/2026-11-04/graded-trends/trends.txt"
+when = { race_name = ["エリザベス女王杯"], surface = "芝", distance_min = 2200, distance_max = 2200 }
+missing = "各馬のふだんの位置取り（先行か差しか）と、今年の先行馬の数。4角の位置は走ったあとに分かる数なので、そのまま予想には使えない。"
+
+[[rule]]
+id = "claude-trend2026-06-age_sex"
+claim = "3着内の数（年齢・性別ごと、人気からの見込みと比べて）：3歳 23頭中6頭（見込み6.4）・4歳 47頭中9頭（見込み8.0）・5歳 41頭中4頭（見込み6.1）・6歳以上 8頭中2頭（見込み0.6）。どれも人気どおり。"
+confidence = "low"
+derived = true
+kind = "race_reference"
+effect = 0
+status = "needs_data"
+source_loc = "Claude集計：JRA公式の結果（2019〜2025年）と手元の全レース、debug/2026-11-04/graded-trends/trends.txt"
+when = { race_name = ["エリザベス女王杯"], surface = "芝", distance_min = 2200, distance_max = 2200 }
+missing = "今年の出走馬の年齢・性別。年齢の差の多くは、その年齢の馬の人気にもう入っている。"
+
+[[rule]]
+id = "claude-trend2026-06-jockey_sire"
+claim = "3着内2回以上の騎手：M.デムーロ 3回・藤岡 佑介 2回・C.ルメール 2回・松山 弘平 2回・C.デムーロ 2回・川田 将雅 2回。勝ち馬の父：オルフェーヴル（2回）・キズナ・モーリス・ロードカナロア・キングカメハメハ・スワーヴリチャード。どちらも数えただけで、人気と比べていない。"
+confidence = "low"
+derived = true
+kind = "race_reference"
+effect = 0
+status = "needs_data"
+source_loc = "Claude集計：JRA公式の結果（2019〜2025年）と手元の全レース、debug/2026-11-04/graded-trends/trends.txt"
+when = { race_name = ["エリザベス女王杯"], surface = "芝", distance_min = 2200, distance_max = 2200 }
+missing = "今年の騎手・父。7回では騎手や父の差は人気と分けられない。"
+
+[[rule]]
+id = "claude-trend2026-06-blood"
+claim = "父系ごとの3着内（人気からの見込み）：サンデー系 69走中15頭（見込み12.6）・キングマンボ系 20走中2頭（見込み2.7）・ロベルト系 17走中3頭（見込み3.3）・ダンチヒ系 6走中0頭（見込み1.0）。3着内2回以上の父：オルフェーヴル 8走中4頭（見込み1.7）・ディープインパクト 21走中3頭（見込み4.8）・キズナ 7走中3頭（見込み0.9）。母の父：キングカメハメハ 15走中3頭（見込み2.6）・ディープインパクト 8走中2頭（見込み1.9）・Flower Alley 2走中2頭（見込み1.0）・Storm Cat 2走中2頭（見込み1.0）。7回では父・母の父ごとの走数が少なく、どれも偶然と区別できない。23レースをまとめると、人気のわりに多いのは母の父スペシャルウィーク（54走中19頭・見込み11.0）だけ。ただし20走以上の63組を見たうちの1つで、偶然でも1つ前後は出る数。（父が分かったのは119走中119走）"
+confidence = "low"
+derived = true
+kind = "race_reference"
+effect = 0
+status = "needs_data"
+source_loc = "Claude集計：JRA公式の結果（2019〜2025年）と手元の全レース、debug/2026-11-04/graded-trends/trends.txt"
+when = { race_name = ["エリザベス女王杯"], surface = "芝", distance_min = 2200, distance_max = 2200 }
+missing = "今年の出走馬の父・母の父。父系の分類は scripts/sireline.py（父方をさかのぼって最初に当たった始祖）。"
+
+[[rule]]
+id = "claude-trend2026-06-weather"
+claim = "7回の馬場：良6回・重・不良1回。道悪だった回の1番人気：2022年（曇重）6着。手元の芝の全レースでは、重・不良（101R）の1番人気が人気のわりに0.81倍（偶然でこの差以上1%）・6番人気以下1.33倍（1%未満）・1〜4枠1.20倍（1%未満）＝芝の道悪は人気薄と内枠が来やすい。稍重は人気どおり。"
+confidence = "low"
+derived = true
+kind = "race_reference"
+effect = 0
+status = "needs_data"
+source_loc = "Claude集計：JRA公式の結果（2019〜2025年）と手元の全レース、debug/2026-11-04/graded-trends/trends.txt"
+when = { race_name = ["エリザベス女王杯"], surface = "芝", distance_min = 2200, distance_max = 2200 }
+missing = "当日の馬場発表と天気。11〜12月の重賞は良が多く、このレースの道悪の回は少ない。"
+
+[[rule]]
+id = "claude-trend2026-07-favorite"
+claim = "福島記念の1番人気は2019〜2025年の7回で1-2-2-2。3着内5回は人気からの見込み4.4回と比べて人気どおり。6番人気以下は76頭中7頭が3着内（見込み6.3頭）で人気どおり。"
+confidence = "low"
+derived = true
+kind = "race_reference"
+effect = 0
+status = "needs_data"
+source_loc = "Claude集計：JRA公式の結果（2019〜2025年）と手元の全レース、debug/2026-11-04/graded-trends/trends.txt"
+when = { race_name = ["福島記念"], surface = "芝", distance_min = 2000, distance_max = 2000 }
+missing = "今年の単勝オッズ（1番人気の信頼度はオッズでほぼ決まる。2026-11-04 fav-md）。"
+
+[[rule]]
+id = "claude-trend2026-07-frame"
+claim = "福島記念の3着内は1〜4枠13頭（人気からの見込み12.4頭）・5〜8枠8頭（8.6頭）で、人気どおり。同じコース（福島芝2000）の手元の全レース51Rでは、1〜4枠が人気のわりに0.94倍・5〜8枠1.05倍で、枠の差は見えない。"
+confidence = "low"
+derived = true
+kind = "race_reference"
+effect = 0
+status = "needs_data"
+source_loc = "Claude集計：JRA公式の結果（2019〜2025年）と手元の全レース、debug/2026-11-04/graded-trends/trends.txt"
+when = { race_name = ["福島記念"], surface = "芝", distance_min = 2000, distance_max = 2000 }
+missing = "今年の確定枠順・当日の馬場の内外の偏り。"
+
+[[rule]]
+id = "claude-trend2026-07-position"
+claim = "4角で前の1/3にいた馬の3着内は11頭（人気からの見込み9.2頭、1.20倍）、後ろの1/3は1頭（3.8頭、0.26倍）。どのレースでも前にいた馬は人気のわりに来る（手元の全レースで前1.24倍・後ろ0.50倍）ので、それと比べるとほかのレースとほぼ同じ形。同じコースの全レース35Rでは前1.20倍・後ろ0.20倍で、ほかのコースよりやや前に残る馬が多く、後ろからは届きにくいが、偶然の幅（偶然でこの差以上は4%）。上がり3Fが最速だった馬は1-1-2-4（手元の全レースでは3着内66%）。"
+confidence = "low"
+derived = true
+kind = "race_reference"
+effect = 0
+status = "needs_data"
+source_loc = "Claude集計：JRA公式の結果（2019〜2025年）と手元の全レース、debug/2026-11-04/graded-trends/trends.txt"
+when = { race_name = ["福島記念"], surface = "芝", distance_min = 2000, distance_max = 2000 }
+missing = "各馬のふだんの位置取り（先行か差しか）と、今年の先行馬の数。4角の位置は走ったあとに分かる数なので、そのまま予想には使えない。"
+
+[[rule]]
+id = "claude-trend2026-07-age_sex"
+claim = "3着内の数（年齢・性別ごと、人気からの見込みと比べて）：3歳 7頭中0頭（見込み1.9）・4歳 26頭中8頭（見込み7.4）・5歳 34頭中6頭（見込み6.5）・6歳以上 44頭中7頭（見込み5.2）・牝馬 30頭中5頭（見込み4.7）。どれも人気どおり。"
+confidence = "low"
+derived = true
+kind = "race_reference"
+effect = 0
+status = "needs_data"
+source_loc = "Claude集計：JRA公式の結果（2019〜2025年）と手元の全レース、debug/2026-11-04/graded-trends/trends.txt"
+when = { race_name = ["福島記念"], surface = "芝", distance_min = 2000, distance_max = 2000 }
+missing = "今年の出走馬の年齢・性別。年齢の差の多くは、その年齢の馬の人気にもう入っている。"
+
+[[rule]]
+id = "claude-trend2026-07-jockey_sire"
+claim = "3着内2回以上の騎手：大野 拓弥 3回。勝ち馬の父：ロードカナロア（2回）・ステイゴールド・オルフェーヴル・No Nay Never・キングカメハメハ・ドゥラメンテ。どちらも数えただけで、人気と比べていない。"
+confidence = "low"
+derived = true
+kind = "race_reference"
+effect = 0
+status = "needs_data"
+source_loc = "Claude集計：JRA公式の結果（2019〜2025年）と手元の全レース、debug/2026-11-04/graded-trends/trends.txt"
+when = { race_name = ["福島記念"], surface = "芝", distance_min = 2000, distance_max = 2000 }
+missing = "今年の騎手・父。7回では騎手や父の差は人気と分けられない。"
+
+[[rule]]
+id = "claude-trend2026-07-blood"
+claim = "父系ごとの3着内（人気からの見込み）：サンデー系 56走中9頭（見込み9.1）・キングマンボ系 29走中7頭（見込み6.4）・ダンチヒ系 6走中1頭（見込み1.5）・サドラーズウェルズ系 6走中2頭（見込み1.1）。3着内2回以上の父：キングカメハメハ 7走中3頭（見込み1.8）・ステイゴールド 10走中2頭（見込み2.4）・オルフェーヴル 5走中2頭（見込み1.0）・マンハッタンカフェ 5走中2頭（見込み0.7）・ロードカナロア 4走中2頭（見込み0.8）。母の父：ハーツクライ 7走中4頭（見込み2.2）・アグネスタキオン 10走中2頭（見込み2.2）・キングカメハメハ 5走中2頭（見込み2.0）・Singspiel 4走中2頭（見込み0.6）。7回では父・母の父ごとの走数が少なく、どれも偶然と区別できない。23レースをまとめると、人気のわりに多いのは母の父スペシャルウィーク（54走中19頭・見込み11.0）だけ。ただし20走以上の63組を見たうちの1つで、偶然でも1つ前後は出る数。（父が分かったのは111走中111走）"
+confidence = "low"
+derived = true
+kind = "race_reference"
+effect = 0
+status = "needs_data"
+source_loc = "Claude集計：JRA公式の結果（2019〜2025年）と手元の全レース、debug/2026-11-04/graded-trends/trends.txt"
+when = { race_name = ["福島記念"], surface = "芝", distance_min = 2000, distance_max = 2000 }
+missing = "今年の出走馬の父・母の父。父系の分類は scripts/sireline.py（父方をさかのぼって最初に当たった始祖）。"
+
+[[rule]]
+id = "claude-trend2026-07-weather"
+claim = "7回の馬場：良7回。手元の芝の全レースでは、重・不良（101R）の1番人気が人気のわりに0.81倍（偶然でこの差以上1%）・6番人気以下1.33倍（1%未満）・1〜4枠1.20倍（1%未満）＝芝の道悪は人気薄と内枠が来やすい。稍重は人気どおり。"
+confidence = "low"
+derived = true
+kind = "race_reference"
+effect = 0
+status = "needs_data"
+source_loc = "Claude集計：JRA公式の結果（2019〜2025年）と手元の全レース、debug/2026-11-04/graded-trends/trends.txt"
+when = { race_name = ["福島記念"], surface = "芝", distance_min = 2000, distance_max = 2000 }
+missing = "当日の馬場発表と天気。11〜12月の重賞は良が多く、このレースの道悪の回は少ない。"
+
+[[rule]]
+id = "claude-trend2026-08-favorite"
+claim = "マイルCSの1番人気は2019〜2025年の7回で3-1-0-3。3着内4回は人気からの見込み4.3回と比べて人気どおり。6番人気以下は83頭中7頭が3着内（見込み6.8頭）で人気どおり。"
+confidence = "low"
+derived = true
+kind = "race_reference"
+effect = 0
+status = "needs_data"
+source_loc = "Claude集計：JRA公式の結果（2019〜2025年）と手元の全レース、debug/2026-11-04/graded-trends/trends.txt"
+when = { race_name = ["マイルCS"], surface = "芝", distance_min = 1600, distance_max = 1600 }
+missing = "今年の単勝オッズ（1番人気の信頼度はオッズでほぼ決まる。2026-11-04 fav-md）。"
+
+[[rule]]
+id = "claude-trend2026-08-frame"
+claim = "マイルCSの3着内は1〜4枠12頭（人気からの見込み10.8頭）・5〜8枠9頭（10.3頭）で、人気どおり。同じコース（京都芝1600・外回り）の手元の全レース47Rでは、1〜4枠が人気のわりに1.03倍・5〜8枠0.98倍で、枠の差は見えない。"
+confidence = "low"
+derived = true
+kind = "race_reference"
+effect = 0
+status = "needs_data"
+source_loc = "Claude集計：JRA公式の結果（2019〜2025年）と手元の全レース、debug/2026-11-04/graded-trends/trends.txt"
+when = { race_name = ["マイルCS"], surface = "芝", distance_min = 1600, distance_max = 1600 }
+missing = "今年の確定枠順・当日の馬場の内外の偏り。"
+
+[[rule]]
+id = "claude-trend2026-08-position"
+claim = "4角で前の1/3にいた馬の3着内は9頭（人気からの見込み8.8頭、1.02倍）、後ろの1/3は4頭（5.4頭、0.74倍）。どのレースでも前にいた馬は人気のわりに来る（手元の全レースで前1.24倍・後ろ0.50倍）ので、それと比べるとほかのレースとほぼ同じ形。同じコースの全レース25Rでは前0.97倍・後ろ0.89倍で、ほかのコースよりやや差し・追い込みが届くが、偶然の幅（偶然でこの差以上は2%）。ただしレース数は少ない。上がり3Fが最速だった馬は3-0-0-4（手元の全レースでは3着内66%）。"
+confidence = "low"
+derived = true
+kind = "race_reference"
+effect = 0
+status = "needs_data"
+source_loc = "Claude集計：JRA公式の結果（2019〜2025年）と手元の全レース、debug/2026-11-04/graded-trends/trends.txt"
+when = { race_name = ["マイルCS"], surface = "芝", distance_min = 1600, distance_max = 1600 }
+missing = "各馬のふだんの位置取り（先行か差しか）と、今年の先行馬の数。4角の位置は走ったあとに分かる数なので、そのまま予想には使えない。"
+
+[[rule]]
+id = "claude-trend2026-08-age_sex"
+claim = "3着内の数（年齢・性別ごと、人気からの見込みと比べて）：3歳 20頭中3頭（見込み4.1）・4歳 39頭中10頭（見込み8.8）・5歳 42頭中6頭（見込み6.3）・6歳以上 17頭中2頭（見込み1.9）・牝馬 21頭中4頭（見込み4.8）。どれも人気どおり。"
+confidence = "low"
+derived = true
+kind = "race_reference"
+effect = 0
+status = "needs_data"
+source_loc = "Claude集計：JRA公式の結果（2019〜2025年）と手元の全レース、debug/2026-11-04/graded-trends/trends.txt"
+when = { race_name = ["マイルCS"], surface = "芝", distance_min = 1600, distance_max = 1600 }
+missing = "今年の出走馬の年齢・性別。年齢の差の多くは、その年齢の馬の人気にもう入っている。"
+
+[[rule]]
+id = "claude-trend2026-08-jockey_sire"
+claim = "3着内2回以上の騎手：川田 将雅 4回・C.ルメール 2回・横山 武史 2回。勝ち馬の父：ディープインパクト（2回）・ステイゴールド・ダイワメジャー・ハービンジャー・ルーラーシップ・Palace Malice。どちらも数えただけで、人気と比べていない。"
+confidence = "low"
+derived = true
+kind = "race_reference"
+effect = 0
+status = "needs_data"
+source_loc = "Claude集計：JRA公式の結果（2019〜2025年）と手元の全レース、debug/2026-11-04/graded-trends/trends.txt"
+when = { race_name = ["マイルCS"], surface = "芝", distance_min = 1600, distance_max = 1600 }
+missing = "今年の騎手・父。7回では騎手や父の差は人気と分けられない。"
+
+[[rule]]
+id = "claude-trend2026-08-blood"
+claim = "父系ごとの3着内（人気からの見込み）：サンデー系 54走中11頭（見込み10.8）・キングマンボ系 18走中2頭（見込み3.4）・ダンチヒ系 12走中3頭（見込み3.0）・ロベルト系 11走中1頭（見込み0.9）・ミスタープロスペクター系 5走中2頭（見込み0.8）・ノーザンダンサー系 5走中1頭（見込み1.1）・サドラーズウェルズ系 5走中0頭（見込み0.7）。3着内2回以上の父：ディープインパクト 14走中3頭（見込み3.4）・ダイワメジャー 8走中2頭（見込み2.0）・ハービンジャー 6走中2頭（見込み1.2）・ルーラーシップ 4走中2頭（見込み1.4）・ジャスタウェイ 4走中2頭（見込み0.6）。母の父：キングカメハメハ 10走中3頭（見込み1.8）・マンハッタンカフェ 5走中2頭（見込み1.4）・Dansili 3走中2頭（見込み0.6）・Tapit 2走中2頭（見込み1.2）。7回では父・母の父ごとの走数が少なく、どれも偶然と区別できない。23レースをまとめると、人気のわりに多いのは母の父スペシャルウィーク（54走中19頭・見込み11.0）だけ。ただし20走以上の63組を見たうちの1つで、偶然でも1つ前後は出る数。（父が分かったのは118走中118走）"
+confidence = "low"
+derived = true
+kind = "race_reference"
+effect = 0
+status = "needs_data"
+source_loc = "Claude集計：JRA公式の結果（2019〜2025年）と手元の全レース、debug/2026-11-04/graded-trends/trends.txt"
+when = { race_name = ["マイルCS"], surface = "芝", distance_min = 1600, distance_max = 1600 }
+missing = "今年の出走馬の父・母の父。父系の分類は scripts/sireline.py（父方をさかのぼって最初に当たった始祖）。"
+
+[[rule]]
+id = "claude-trend2026-08-weather"
+claim = "7回の馬場：良7回。手元の芝の全レースでは、重・不良（101R）の1番人気が人気のわりに0.81倍（偶然でこの差以上1%）・6番人気以下1.33倍（1%未満）・1〜4枠1.20倍（1%未満）＝芝の道悪は人気薄と内枠が来やすい。稍重は人気どおり。"
+confidence = "low"
+derived = true
+kind = "race_reference"
+effect = 0
+status = "needs_data"
+source_loc = "Claude集計：JRA公式の結果（2019〜2025年）と手元の全レース、debug/2026-11-04/graded-trends/trends.txt"
+when = { race_name = ["マイルCS"], surface = "芝", distance_min = 1600, distance_max = 1600 }
+missing = "当日の馬場発表と天気。11〜12月の重賞は良が多く、このレースの道悪の回は少ない。"
+
+[[rule]]
+id = "claude-trend2026-09-favorite"
+claim = "東スポ杯2歳Sの1番人気は2019〜2025年の7回で4-0-1-2。3着内5回は人気からの見込み5.2回と比べて人気どおり。6番人気以下は37頭中2頭が3着内（見込み4.0頭）で人気どおり。"
+confidence = "low"
+derived = true
+kind = "race_reference"
+effect = 0
+status = "needs_data"
+source_loc = "Claude集計：JRA公式の結果（2019〜2025年）と手元の全レース、debug/2026-11-04/graded-trends/trends.txt"
+when = { race_name = ["東スポ杯2歳S"], surface = "芝", distance_min = 1800, distance_max = 1800 }
+missing = "今年の単勝オッズ（1番人気の信頼度はオッズでほぼ決まる。2026-11-04 fav-md）。"
+
+[[rule]]
+id = "claude-trend2026-09-frame"
+claim = "東スポ杯2歳Sの3着内は1〜4枠11頭（人気からの見込み8.6頭）・5〜8枠10頭（12.6頭）で、人気どおり。同じコース（東京芝1800）の手元の全レース104Rでは、1〜4枠が人気のわりに1.08倍・5〜8枠0.94倍で、枠の差は見えない。"
+confidence = "low"
+derived = true
+kind = "race_reference"
+effect = 0
+status = "needs_data"
+source_loc = "Claude集計：JRA公式の結果（2019〜2025年）と手元の全レース、debug/2026-11-04/graded-trends/trends.txt"
+when = { race_name = ["東スポ杯2歳S"], surface = "芝", distance_min = 1800, distance_max = 1800 }
+missing = "今年の確定枠順・当日の馬場の内外の偏り。"
+
+[[rule]]
+id = "claude-trend2026-09-position"
+claim = "4角で前の1/3にいた馬の3着内は11頭（人気からの見込み8.6頭、1.27倍）、後ろの1/3は3頭（6.0頭、0.50倍）。どのレースでも前にいた馬は人気のわりに来る（手元の全レースで前1.24倍・後ろ0.50倍）ので、それと比べるとほかのレースとほぼ同じ形。同じコースの全レース65Rでは前1.25倍・後ろ0.56倍で、ほかのコースとほぼ同じ形。上がり3Fが最速だった馬は4-1-1-2（手元の全レースでは3着内66%）。"
+confidence = "low"
+derived = true
+kind = "race_reference"
+effect = 0
+status = "needs_data"
+source_loc = "Claude集計：JRA公式の結果（2019〜2025年）と手元の全レース、debug/2026-11-04/graded-trends/trends.txt"
+when = { race_name = ["東スポ杯2歳S"], surface = "芝", distance_min = 1800, distance_max = 1800 }
+missing = "各馬のふだんの位置取り（先行か差しか）と、今年の先行馬の数。4角の位置は走ったあとに分かる数なので、そのまま予想には使えない。"
+
+[[rule]]
+id = "claude-trend2026-09-age_sex"
+claim = "3着内の数（年齢・性別ごと、人気からの見込みと比べて）：牝馬 3頭中0頭（見込み0.6）。どれも人気どおり。"
+confidence = "low"
+derived = true
+kind = "race_reference"
+effect = 0
+status = "needs_data"
+source_loc = "Claude集計：JRA公式の結果（2019〜2025年）と手元の全レース、debug/2026-11-04/graded-trends/trends.txt"
+when = { race_name = ["東スポ杯2歳S"], surface = "芝", distance_min = 1800, distance_max = 1800 }
+missing = "今年の出走馬の年齢・性別。年齢の差の多くは、その年齢の馬の人気にもう入っている。"
+
+[[rule]]
+id = "claude-trend2026-09-jockey_sire"
+claim = "3着内2回以上の騎手：川田 将雅 3回・C.ルメール 3回・松山 弘平 2回。勝ち馬の父：ジャスタウェイ（2回）・キタサンブラック（2回）・ディープインパクト・モーリス・キズナ。どちらも数えただけで、人気と比べていない。"
+confidence = "low"
+derived = true
+kind = "race_reference"
+effect = 0
+status = "needs_data"
+source_loc = "Claude集計：JRA公式の結果（2019〜2025年）と手元の全レース、debug/2026-11-04/graded-trends/trends.txt"
+when = { race_name = ["東スポ杯2歳S"], surface = "芝", distance_min = 1800, distance_max = 1800 }
+missing = "今年の騎手・父。7回では騎手や父の差は人気と分けられない。"
+
+[[rule]]
+id = "claude-trend2026-09-blood"
+claim = "父系ごとの3着内（人気からの見込み）：サンデー系 36走中15頭（見込み11.4）・ロベルト系 14走中2頭（見込み3.8）・キングマンボ系 13走中3頭（見込み4.0）。3着内2回以上の父：キズナ 8走中3頭（見込み1.9）・ハーツクライ 5走中3頭（見込み2.6）・ジャスタウェイ 4走中3頭（見込み1.5）・ディープインパクト 3走中3頭（見込み1.9）・ドゥラメンテ 7走中2頭（見込み2.6）。母の父：Unbridled's Song 3走中2頭（見込み2.0）。7回では父・母の父ごとの走数が少なく、どれも偶然と区別できない。23レースをまとめると、人気のわりに多いのは母の父スペシャルウィーク（54走中19頭・見込み11.0）だけ。ただし20走以上の63組を見たうちの1つで、偶然でも1つ前後は出る数。（父が分かったのは72走中72走）"
+confidence = "low"
+derived = true
+kind = "race_reference"
+effect = 0
+status = "needs_data"
+source_loc = "Claude集計：JRA公式の結果（2019〜2025年）と手元の全レース、debug/2026-11-04/graded-trends/trends.txt"
+when = { race_name = ["東スポ杯2歳S"], surface = "芝", distance_min = 1800, distance_max = 1800 }
+missing = "今年の出走馬の父・母の父。父系の分類は scripts/sireline.py（父方をさかのぼって最初に当たった始祖）。"
+
+[[rule]]
+id = "claude-trend2026-09-weather"
+claim = "7回の馬場：良7回。手元の芝の全レースでは、重・不良（101R）の1番人気が人気のわりに0.81倍（偶然でこの差以上1%）・6番人気以下1.33倍（1%未満）・1〜4枠1.20倍（1%未満）＝芝の道悪は人気薄と内枠が来やすい。稍重は人気どおり。"
+confidence = "low"
+derived = true
+kind = "race_reference"
+effect = 0
+status = "needs_data"
+source_loc = "Claude集計：JRA公式の結果（2019〜2025年）と手元の全レース、debug/2026-11-04/graded-trends/trends.txt"
+when = { race_name = ["東スポ杯2歳S"], surface = "芝", distance_min = 1800, distance_max = 1800 }
+missing = "当日の馬場発表と天気。11〜12月の重賞は良が多く、このレースの道悪の回は少ない。"
+
+[[rule]]
+id = "claude-trend2026-10-favorite"
+claim = "京都2歳Sの1番人気は2019〜2025年の7回で3-0-0-4。3着内3回は人気からの見込み5.0回と比べて人気どおり。6番人気以下は42頭中6頭が3着内（見込み4.3頭）で人気どおり。"
+confidence = "low"
+derived = true
+kind = "race_reference"
+effect = 0
+status = "needs_data"
+source_loc = "Claude集計：JRA公式の結果（2019〜2025年）と手元の全レース、debug/2026-11-04/graded-trends/trends.txt"
+when = { race_name = ["京都2歳S"], surface = "芝", distance_min = 2000, distance_max = 2000 }
+missing = "今年の単勝オッズ（1番人気の信頼度はオッズでほぼ決まる。2026-11-04 fav-md）。"
+
+[[rule]]
+id = "claude-trend2026-10-frame"
+claim = "京都2歳Sの3着内は1〜4枠7頭（人気からの見込み8.0頭）・5〜8枠14頭（13.2頭）で、人気どおり。同じコース（京都芝2000）の手元の全レース85Rでは、1〜4枠が人気のわりに0.98倍・5〜8枠1.03倍で、枠の差は見えない。"
+confidence = "low"
+derived = true
+kind = "race_reference"
+effect = 0
+status = "needs_data"
+source_loc = "Claude集計：JRA公式の結果（2019〜2025年）と手元の全レース、debug/2026-11-04/graded-trends/trends.txt"
+when = { race_name = ["京都2歳S"], surface = "芝", distance_min = 2000, distance_max = 2000 }
+missing = "今年の確定枠順・当日の馬場の内外の偏り。"
+
+[[rule]]
+id = "claude-trend2026-10-position"
+claim = "4角で前の1/3にいた馬の3着内は11頭（人気からの見込み10.2頭、1.08倍）、後ろの1/3は2頭（5.0頭、0.40倍）。どのレースでも前にいた馬は人気のわりに来る（手元の全レースで前1.24倍・後ろ0.50倍）ので、それと比べるとほかのレースとほぼ同じ形。同じコースの全レース52Rでは前1.15倍・後ろ0.56倍で、ほかのコースとほぼ同じ形。上がり3Fが最速だった馬は5-0-0-4（手元の全レースでは3着内66%）。"
+confidence = "low"
+derived = true
+kind = "race_reference"
+effect = 0
+status = "needs_data"
+source_loc = "Claude集計：JRA公式の結果（2019〜2025年）と手元の全レース、debug/2026-11-04/graded-trends/trends.txt"
+when = { race_name = ["京都2歳S"], surface = "芝", distance_min = 2000, distance_max = 2000 }
+missing = "各馬のふだんの位置取り（先行か差しか）と、今年の先行馬の数。4角の位置は走ったあとに分かる数なので、そのまま予想には使えない。"
+
+[[rule]]
+id = "claude-trend2026-10-age_sex"
+claim = "3着内の数（年齢・性別ごと、人気からの見込みと比べて）：牝馬 4頭中1頭（見込み1.5）。どれも人気どおり。"
+confidence = "low"
+derived = true
+kind = "race_reference"
+effect = 0
+status = "needs_data"
+source_loc = "Claude集計：JRA公式の結果（2019〜2025年）と手元の全レース、debug/2026-11-04/graded-trends/trends.txt"
+when = { race_name = ["京都2歳S"], surface = "芝", distance_min = 2000, distance_max = 2000 }
+missing = "今年の出走馬の年齢・性別。年齢の差の多くは、その年齢の馬の人気にもう入っている。"
+
+[[rule]]
+id = "claude-trend2026-10-jockey_sire"
+claim = "3着内2回以上の騎手：松山 弘平 3回・岩田 康誠 3回・川田 将雅 3回・武 豊 2回・西村 淳也 2回。勝ち馬の父：ハーツクライ・ルーラーシップ・リオンディーズ・ラブリーデイ・Siyouni・キズナ・サートゥルナーリア。どちらも数えただけで、人気と比べていない。"
+confidence = "low"
+derived = true
+kind = "race_reference"
+effect = 0
+status = "needs_data"
+source_loc = "Claude集計：JRA公式の結果（2019〜2025年）と手元の全レース、debug/2026-11-04/graded-trends/trends.txt"
+when = { race_name = ["京都2歳S"], surface = "芝", distance_min = 2000, distance_max = 2000 }
+missing = "今年の騎手・父。7回では騎手や父の差は人気と分けられない。"
+
+[[rule]]
+id = "claude-trend2026-10-blood"
+claim = "父系ごとの3着内（人気からの見込み）：サンデー系 43走中9頭（見込み12.4）・キングマンボ系 13走中6頭（見込み3.2）・ロベルト系 11走中2頭（見込み3.7）。3着内2回以上の父：エピファネイア 11走中2頭（見込み3.7）・ハーツクライ 4走中2頭（見込み1.7）・サートゥルナーリア 2走中2頭（見込み0.5）・リオンディーズ 2走中2頭（見込み0.3）。母の父：ディープインパクト 5走中3頭（見込み1.9）。7回では父・母の父ごとの走数が少なく、どれも偶然と区別できない。23レースをまとめると、人気のわりに多いのは母の父スペシャルウィーク（54走中19頭・見込み11.0）だけ。ただし20走以上の63組を見たうちの1つで、偶然でも1つ前後は出る数。（父が分かったのは77走中77走）"
+confidence = "low"
+derived = true
+kind = "race_reference"
+effect = 0
+status = "needs_data"
+source_loc = "Claude集計：JRA公式の結果（2019〜2025年）と手元の全レース、debug/2026-11-04/graded-trends/trends.txt"
+when = { race_name = ["京都2歳S"], surface = "芝", distance_min = 2000, distance_max = 2000 }
+missing = "今年の出走馬の父・母の父。父系の分類は scripts/sireline.py（父方をさかのぼって最初に当たった始祖）。"
+
+[[rule]]
+id = "claude-trend2026-10-weather"
+claim = "7回の馬場：良7回。手元の芝の全レースでは、重・不良（101R）の1番人気が人気のわりに0.81倍（偶然でこの差以上1%）・6番人気以下1.33倍（1%未満）・1〜4枠1.20倍（1%未満）＝芝の道悪は人気薄と内枠が来やすい。稍重は人気どおり。"
+confidence = "low"
+derived = true
+kind = "race_reference"
+effect = 0
+status = "needs_data"
+source_loc = "Claude集計：JRA公式の結果（2019〜2025年）と手元の全レース、debug/2026-11-04/graded-trends/trends.txt"
+when = { race_name = ["京都2歳S"], surface = "芝", distance_min = 2000, distance_max = 2000 }
+missing = "当日の馬場発表と天気。11〜12月の重賞は良が多く、このレースの道悪の回は少ない。"
+
+[[rule]]
+id = "claude-trend2026-11-favorite"
+claim = "ジャパンCの1番人気は2019〜2025年の7回で4-2-0-1。3着内6回は人気からの見込み4.3回と比べて人気どおり。6番人気以下は79頭中2頭が3着内（見込み6.6頭）で人気のわりにやや少ないが、偶然の幅（偶然でこの差以上は6%）。"
+confidence = "low"
+derived = true
+kind = "race_reference"
+effect = 0
+status = "needs_data"
+source_loc = "Claude集計：JRA公式の結果（2019〜2025年）と手元の全レース、debug/2026-11-04/graded-trends/trends.txt"
+when = { race_name = ["ジャパンC"], surface = "芝", distance_min = 2400, distance_max = 2400 }
+missing = "今年の単勝オッズ（1番人気の信頼度はオッズでほぼ決まる。2026-11-04 fav-md）。"
+
+[[rule]]
+id = "claude-trend2026-11-frame"
+claim = "ジャパンCの3着内は1〜4枠15頭（人気からの見込み12.2頭）・5〜8枠6頭（8.8頭）で、人気どおり。同じコース（東京芝2400）の手元の全レース39Rでは、1〜4枠が人気のわりに1.00倍・5〜8枠1.01倍で、枠の差は見えない。"
+confidence = "low"
+derived = true
+kind = "race_reference"
+effect = 0
+status = "needs_data"
+source_loc = "Claude集計：JRA公式の結果（2019〜2025年）と手元の全レース、debug/2026-11-04/graded-trends/trends.txt"
+when = { race_name = ["ジャパンC"], surface = "芝", distance_min = 2400, distance_max = 2400 }
+missing = "今年の確定枠順・当日の馬場の内外の偏り。"
+
+[[rule]]
+id = "claude-trend2026-11-position"
+claim = "4角で前の1/3にいた馬の3着内は11頭（人気からの見込み9.1頭、1.20倍）、後ろの1/3は1頭（2.7頭、0.38倍）。どのレースでも前にいた馬は人気のわりに来る（手元の全レースで前1.24倍・後ろ0.50倍）ので、それと比べるとほかのレースとほぼ同じ形。同じコースの全レース15Rでは前1.06倍・後ろ0.80倍で、ほかのコースとほぼ同じ形。ただしレース数は少ない。上がり3Fが最速だった馬は5-2-0-2（手元の全レースでは3着内66%）。"
+confidence = "low"
+derived = true
+kind = "race_reference"
+effect = 0
+status = "needs_data"
+source_loc = "Claude集計：JRA公式の結果（2019〜2025年）と手元の全レース、debug/2026-11-04/graded-trends/trends.txt"
+when = { race_name = ["ジャパンC"], surface = "芝", distance_min = 2400, distance_max = 2400 }
+missing = "各馬のふだんの位置取り（先行か差しか）と、今年の先行馬の数。4角の位置は走ったあとに分かる数なので、そのまま予想には使えない。"
+
+[[rule]]
+id = "claude-trend2026-11-age_sex"
+claim = "3着内の数（年齢・性別ごと、人気からの見込みと比べて）：3歳 15頭中7頭（見込み4.9）・4歳 31頭中9頭（見込み7.0）・5歳 28頭中5頭（見込み6.1）・6歳以上 40頭中0頭（見込み2.9）は人気のわりにやや少ないが、偶然の幅（偶然でこの差以上は9%）・牝馬 17頭中5頭（見込み4.0）。印のないものは人気どおり。"
+confidence = "low"
+derived = true
+kind = "race_reference"
+effect = 0
+status = "needs_data"
+source_loc = "Claude集計：JRA公式の結果（2019〜2025年）と手元の全レース、debug/2026-11-04/graded-trends/trends.txt"
+when = { race_name = ["ジャパンC"], surface = "芝", distance_min = 2400, distance_max = 2400 }
+missing = "今年の出走馬の年齢・性別。年齢の差の多くは、その年齢の馬の人気にもう入っている。"
+
+[[rule]]
+id = "claude-trend2026-11-jockey_sire"
+claim = "3着内2回以上の騎手：C.ルメール 4回・川田 将雅 3回・福永 祐一 2回・W.ビュイック 2回。勝ち馬の父：ハーツクライ（2回）・ロードカナロア・ディープインパクト・エイシンフラッシュ・キタサンブラック・Gleneagles。どちらも数えただけで、人気と比べていない。"
+confidence = "low"
+derived = true
+kind = "race_reference"
+effect = 0
+status = "needs_data"
+source_loc = "Claude集計：JRA公式の結果（2019〜2025年）と手元の全レース、debug/2026-11-04/graded-trends/trends.txt"
+when = { race_name = ["ジャパンC"], surface = "芝", distance_min = 2400, distance_max = 2400 }
+missing = "今年の騎手・父。7回では騎手や父の差は人気と分けられない。"
+
+[[rule]]
+id = "claude-trend2026-11-blood"
+claim = "父系ごとの3着内（人気からの見込み）：サンデー系 56走中11頭（見込み10.7）・キングマンボ系 30走中6頭（見込み5.8）・ダンチヒ系 6走中0頭（見込み0.9）・サドラーズウェルズ系 5走中1頭（見込み1.0）・ロベルト系 5走中2頭（見込み1.4）。3着内2回以上の父：ディープインパクト 19走中6頭（見込み5.1）・ドゥラメンテ 6走中4頭（見込み2.1）・ハーツクライ 15走中2頭（見込み2.5）・エピファネイア 5走中2頭（見込み1.4）。母の父：Unbridled's Song 3走中3頭（見込み1.5）・キングカメハメハ 6走中2頭（見込み1.8）・Essence of Dubai 2走中2頭（見込み1.1）。7回では父・母の父ごとの走数が少なく、どれも偶然と区別できない。23レースをまとめると、人気のわりに多いのは母の父スペシャルウィーク（54走中19頭・見込み11.0）だけ。ただし20走以上の63組を見たうちの1つで、偶然でも1つ前後は出る数。（父が分かったのは114走中114走）"
+confidence = "low"
+derived = true
+kind = "race_reference"
+effect = 0
+status = "needs_data"
+source_loc = "Claude集計：JRA公式の結果（2019〜2025年）と手元の全レース、debug/2026-11-04/graded-trends/trends.txt"
+when = { race_name = ["ジャパンC"], surface = "芝", distance_min = 2400, distance_max = 2400 }
+missing = "今年の出走馬の父・母の父。父系の分類は scripts/sireline.py（父方をさかのぼって最初に当たった始祖）。"
+
+[[rule]]
+id = "claude-trend2026-11-weather"
+claim = "7回の馬場：良6回・重・不良1回。道悪だった回の1番人気：2019年（曇重）11着。手元の芝の全レースでは、重・不良（101R）の1番人気が人気のわりに0.81倍（偶然でこの差以上1%）・6番人気以下1.33倍（1%未満）・1〜4枠1.20倍（1%未満）＝芝の道悪は人気薄と内枠が来やすい。稍重は人気どおり。"
+confidence = "low"
+derived = true
+kind = "race_reference"
+effect = 0
+status = "needs_data"
+source_loc = "Claude集計：JRA公式の結果（2019〜2025年）と手元の全レース、debug/2026-11-04/graded-trends/trends.txt"
+when = { race_name = ["ジャパンC"], surface = "芝", distance_min = 2400, distance_max = 2400 }
+missing = "当日の馬場発表と天気。11〜12月の重賞は良が多く、このレースの道悪の回は少ない。"
+
+[[rule]]
+id = "claude-trend2026-12-favorite"
+claim = "京阪杯の1番人気は2019〜2025年の7回で2-3-0-2。3着内5回は人気からの見込み4.3回と比べて人気どおり。6番人気以下は83頭中8頭が3着内（見込み6.6頭）で人気どおり。"
+confidence = "low"
+derived = true
+kind = "race_reference"
+effect = 0
+status = "needs_data"
+source_loc = "Claude集計：JRA公式の結果（2019〜2025年）と手元の全レース、debug/2026-11-04/graded-trends/trends.txt"
+when = { race_name = ["京阪杯"], surface = "芝", distance_min = 1200, distance_max = 1200 }
+missing = "今年の単勝オッズ（1番人気の信頼度はオッズでほぼ決まる。2026-11-04 fav-md）。"
+
+[[rule]]
+id = "claude-trend2026-12-frame"
+claim = "京阪杯の3着内は1〜4枠14頭（人気からの見込み9.9頭）・5〜8枠7頭（11.1頭）で、人気どおり。同じコース（京都芝1200）の手元の全レース38Rでは、1〜4枠が人気のわりに1.15倍・5〜8枠0.88倍で、枠の差は見えない。"
+confidence = "low"
+derived = true
+kind = "race_reference"
+effect = 0
+status = "needs_data"
+source_loc = "Claude集計：JRA公式の結果（2019〜2025年）と手元の全レース、debug/2026-11-04/graded-trends/trends.txt"
+when = { race_name = ["京阪杯"], surface = "芝", distance_min = 1200, distance_max = 1200 }
+missing = "今年の確定枠順・当日の馬場の内外の偏り。"
+
+[[rule]]
+id = "claude-trend2026-12-position"
+claim = "4角で前の1/3にいた馬の3着内は11頭（人気からの見込み9.5頭、1.16倍）、後ろの1/3は3頭（4.9頭、0.61倍）。どのレースでも前にいた馬は人気のわりに来る（手元の全レースで前1.24倍・後ろ0.50倍）ので、それと比べるとほかのレースとほぼ同じ形。同じコースの全レース24Rでは前1.31倍・後ろ0.41倍で、ほかのコースとほぼ同じ形。ただしレース数は少ない。上がり3Fが最速だった馬は2-1-2-3（手元の全レースでは3着内66%）。"
+confidence = "low"
+derived = true
+kind = "race_reference"
+effect = 0
+status = "needs_data"
+source_loc = "Claude集計：JRA公式の結果（2019〜2025年）と手元の全レース、debug/2026-11-04/graded-trends/trends.txt"
+when = { race_name = ["京阪杯"], surface = "芝", distance_min = 1200, distance_max = 1200 }
+missing = "各馬のふだんの位置取り（先行か差しか）と、今年の先行馬の数。4角の位置は走ったあとに分かる数なので、そのまま予想には使えない。"
+
+[[rule]]
+id = "claude-trend2026-12-age_sex"
+claim = "3着内の数（年齢・性別ごと、人気からの見込みと比べて）：3歳 17頭中3頭（見込み4.7）・4歳 22頭中6頭（見込み5.5）・5歳 37頭中5頭（見込み6.5）・6歳以上 42頭中7頭（見込み4.3）・牝馬 46頭中4頭（見込み8.4）は人気のわりにやや少ないが、偶然の幅（偶然でこの差以上は9%）。印のないものは人気どおり。"
+confidence = "low"
+derived = true
+kind = "race_reference"
+effect = 0
+status = "needs_data"
+source_loc = "Claude集計：JRA公式の結果（2019〜2025年）と手元の全レース、debug/2026-11-04/graded-trends/trends.txt"
+when = { race_name = ["京阪杯"], surface = "芝", distance_min = 1200, distance_max = 1200 }
+missing = "今年の出走馬の年齢・性別。年齢の差の多くは、その年齢の馬の人気にもう入っている。"
+
+[[rule]]
+id = "claude-trend2026-12-jockey_sire"
+claim = "3着内2回以上の騎手：和田 竜二 2回・西村 淳也 2回。勝ち馬の父：ビッグアーサー（3回）・Shamardal・Fastnet Rock・ヨハネスブルグ・マクフィ。どちらも数えただけで、人気と比べていない。"
+confidence = "low"
+derived = true
+kind = "race_reference"
+effect = 0
+status = "needs_data"
+source_loc = "Claude集計：JRA公式の結果（2019〜2025年）と手元の全レース、debug/2026-11-04/graded-trends/trends.txt"
+when = { race_name = ["京阪杯"], surface = "芝", distance_min = 1200, distance_max = 1200 }
+missing = "今年の騎手・父。7回では騎手や父の差は人気と分けられない。"
+
+[[rule]]
+id = "claude-trend2026-12-blood"
+claim = "父系ごとの3着内（人気からの見込み）：サンデー系 47走中4頭（見込み6.4）・キングマンボ系 23走中6頭（見込み5.5）・ミスタープロスペクター系 10走中1頭（見込み2.0）・ストームキャット系 10走中2頭（見込み2.0）・ロベルト系 5走中1頭（見込み1.0）・ナスルーラ系 5走中3頭（見込み2.1）・ノーザンダンサー系 5走中2頭（見込み0.8）。3着内2回以上の父：ロードカナロア 16走中3頭（見込み3.3）・ビッグアーサー 5走中3頭（見込み2.1）・ドゥラメンテ 3走中2頭（見込み1.5）・タートルボウル 3走中2頭（見込み0.7）。母の父：スペシャルウィーク 5走中3頭（見込み1.5）・サクラバクシンオー 5走中2頭（見込み0.5）・ダンスインザダーク 5走中2頭（見込み0.7）・アグネスタキオン 4走中2頭（見込み0.5）。7回では父・母の父ごとの走数が少なく、どれも偶然と区別できない。23レースをまとめると、人気のわりに多いのは母の父スペシャルウィーク（54走中19頭・見込み11.0）だけ。ただし20走以上の63組を見たうちの1つで、偶然でも1つ前後は出る数。（父が分かったのは118走中118走）"
+confidence = "low"
+derived = true
+kind = "race_reference"
+effect = 0
+status = "needs_data"
+source_loc = "Claude集計：JRA公式の結果（2019〜2025年）と手元の全レース、debug/2026-11-04/graded-trends/trends.txt"
+when = { race_name = ["京阪杯"], surface = "芝", distance_min = 1200, distance_max = 1200 }
+missing = "今年の出走馬の父・母の父。父系の分類は scripts/sireline.py（父方をさかのぼって最初に当たった始祖）。"
+
+[[rule]]
+id = "claude-trend2026-12-weather"
+claim = "7回の馬場：良7回。手元の芝の全レースでは、重・不良（101R）の1番人気が人気のわりに0.81倍（偶然でこの差以上1%）・6番人気以下1.33倍（1%未満）・1〜4枠1.20倍（1%未満）＝芝の道悪は人気薄と内枠が来やすい。稍重は人気どおり。"
+confidence = "low"
+derived = true
+kind = "race_reference"
+effect = 0
+status = "needs_data"
+source_loc = "Claude集計：JRA公式の結果（2019〜2025年）と手元の全レース、debug/2026-11-04/graded-trends/trends.txt"
+when = { race_name = ["京阪杯"], surface = "芝", distance_min = 1200, distance_max = 1200 }
+missing = "当日の馬場発表と天気。11〜12月の重賞は良が多く、このレースの道悪の回は少ない。"
+
+[[rule]]
+id = "claude-trend2026-13-favorite"
+claim = "ステイヤーズSの1番人気は2019〜2025年の7回で0-1-2-4。3着内3回は人気からの見込み4.5回と比べて人気どおり。6番人気以下は64頭中8頭が3着内（見込み5.9頭）で人気どおり。"
+confidence = "low"
+derived = true
+kind = "race_reference"
+effect = 0
+status = "needs_data"
+source_loc = "Claude集計：JRA公式の結果（2019〜2025年）と手元の全レース、debug/2026-11-04/graded-trends/trends.txt"
+when = { race_name = ["ステイヤーズS"], surface = "芝", distance_min = 3600, distance_max = 3600 }
+missing = "今年の単勝オッズ（1番人気の信頼度はオッズでほぼ決まる。2026-11-04 fav-md）。"
+
+[[rule]]
+id = "claude-trend2026-13-frame"
+claim = "ステイヤーズSの3着内は1〜4枠9頭（人気からの見込み9.6頭）・5〜8枠12頭（11.5頭）で、人気どおり。同じコース（中山芝3600・内回り）の手元の全レース7Rでは、1〜4枠が人気のわりに0.94倍・5〜8枠1.05倍で、枠の差は見えない。ただしレース数は少ない。"
+confidence = "low"
+derived = true
+kind = "race_reference"
+effect = 0
+status = "needs_data"
+source_loc = "Claude集計：JRA公式の結果（2019〜2025年）と手元の全レース、debug/2026-11-04/graded-trends/trends.txt"
+when = { race_name = ["ステイヤーズS"], surface = "芝", distance_min = 3600, distance_max = 3600 }
+missing = "今年の確定枠順・当日の馬場の内外の偏り。"
+
+[[rule]]
+id = "claude-trend2026-13-position"
+claim = "4角で前の1/3にいた馬の3着内は14頭（人気からの見込み10.8頭、1.30倍）、後ろの1/3は2頭（4.2頭、0.48倍）。どのレースでも前にいた馬は人気のわりに来る（手元の全レースで前1.24倍・後ろ0.50倍）ので、それと比べるとほかのレースとほぼ同じ形。上がり3Fが最速だった馬は2-2-1-2（手元の全レースでは3着内66%）。"
+confidence = "low"
+derived = true
+kind = "race_reference"
+effect = 0
+status = "needs_data"
+source_loc = "Claude集計：JRA公式の結果（2019〜2025年）と手元の全レース、debug/2026-11-04/graded-trends/trends.txt"
+when = { race_name = ["ステイヤーズS"], surface = "芝", distance_min = 3600, distance_max = 3600 }
+missing = "各馬のふだんの位置取り（先行か差しか）と、今年の先行馬の数。4角の位置は走ったあとに分かる数なので、そのまま予想には使えない。"
+
+[[rule]]
+id = "claude-trend2026-13-age_sex"
+claim = "3着内の数（年齢・性別ごと、人気からの見込みと比べて）：3歳 3頭中0頭（見込み1.0）・4歳 18頭中5頭（見込み4.5）・5歳 38頭中6頭（見込み8.4）・6歳以上 40頭中10頭（見込み7.1）・牝馬 11頭中3頭（見込み2.9）。どれも人気どおり。"
+confidence = "low"
+derived = true
+kind = "race_reference"
+effect = 0
+status = "needs_data"
+source_loc = "Claude集計：JRA公式の結果（2019〜2025年）と手元の全レース、debug/2026-11-04/graded-trends/trends.txt"
+when = { race_name = ["ステイヤーズS"], surface = "芝", distance_min = 3600, distance_max = 3600 }
+missing = "今年の出走馬の年齢・性別。年齢の差の多くは、その年齢の馬の人気にもう入っている。"
+
+[[rule]]
+id = "claude-trend2026-13-jockey_sire"
+claim = "3着内2回以上の騎手：津村 明秀 3回・戸崎 圭太 3回・C.ルメール 2回・石橋 脩 2回・横山 武史 2回。勝ち馬の父：オルフェーヴル（3回）・ディープインパクト（2回）・ワークフォース・ルーラーシップ。どちらも数えただけで、人気と比べていない。"
+confidence = "low"
+derived = true
+kind = "race_reference"
+effect = 0
+status = "needs_data"
+source_loc = "Claude集計：JRA公式の結果（2019〜2025年）と手元の全レース、debug/2026-11-04/graded-trends/trends.txt"
+when = { race_name = ["ステイヤーズS"], surface = "芝", distance_min = 3600, distance_max = 3600 }
+missing = "今年の騎手・父。7回では騎手や父の差は人気と分けられない。"
+
+[[rule]]
+id = "claude-trend2026-13-blood"
+claim = "父系ごとの3着内（人気からの見込み）：サンデー系 61走中12頭（見込み12.3）・キングマンボ系 19走中6頭（見込み4.5）。3着内2回以上の父：オルフェーヴル 15走中6頭（見込み3.1）・ディープインパクト 11走中2頭（見込み3.6）・ルーラーシップ 7走中2頭（見込み1.6）・ゴールドシップ 7走中2頭（見込み2.0）・ワークフォース 2走中2頭（見込み0.6）。母の父：マンハッタンカフェ 4走中2頭（見込み1.7）・Royal Anthem 4走中2頭（見込み1.4）・ゼンノロブロイ 3走中2頭（見込み0.7）・トニービン 2走中2頭（見込み0.7）。7回では父・母の父ごとの走数が少なく、どれも偶然と区別できない。23レースをまとめると、人気のわりに多いのは母の父スペシャルウィーク（54走中19頭・見込み11.0）だけ。ただし20走以上の63組を見たうちの1つで、偶然でも1つ前後は出る数。（父が分かったのは99走中99走）"
+confidence = "low"
+derived = true
+kind = "race_reference"
+effect = 0
+status = "needs_data"
+source_loc = "Claude集計：JRA公式の結果（2019〜2025年）と手元の全レース、debug/2026-11-04/graded-trends/trends.txt"
+when = { race_name = ["ステイヤーズS"], surface = "芝", distance_min = 3600, distance_max = 3600 }
+missing = "今年の出走馬の父・母の父。父系の分類は scripts/sireline.py（父方をさかのぼって最初に当たった始祖）。"
+
+[[rule]]
+id = "claude-trend2026-13-weather"
+claim = "7回の馬場：良6回・稍重1回。道悪だった回の1番人気：2020年（小雨稍重）3着。手元の芝の全レースでは、重・不良（101R）の1番人気が人気のわりに0.81倍（偶然でこの差以上1%）・6番人気以下1.33倍（1%未満）・1〜4枠1.20倍（1%未満）＝芝の道悪は人気薄と内枠が来やすい。稍重は人気どおり。"
+confidence = "low"
+derived = true
+kind = "race_reference"
+effect = 0
+status = "needs_data"
+source_loc = "Claude集計：JRA公式の結果（2019〜2025年）と手元の全レース、debug/2026-11-04/graded-trends/trends.txt"
+when = { race_name = ["ステイヤーズS"], surface = "芝", distance_min = 3600, distance_max = 3600 }
+missing = "当日の馬場発表と天気。11〜12月の重賞は良が多く、このレースの道悪の回は少ない。"
+
+[[rule]]
+id = "claude-trend2026-14-course_only"
+claim = "鳴尾記念が11〜12月に行われたのは2025年だけ（2019〜2024年の11〜12月の開催には見つからない）なので、レースの傾向は数えていない。同じコース（阪神芝1800・外回り）の手元の全レース83Rでは、1〜4枠が人気のわりに1.13倍・5〜8枠0.90倍、4角で前の1/3が1.12倍・後ろの1/3が0.84倍（手元の全レースは前1.24倍・後ろ0.50倍）で、ほかのコースより差し・追い込みが届く（偶然でこの差は1%未満）。"
+confidence = "low"
+derived = true
+kind = "race_reference"
+effect = 0
+status = "needs_data"
+source_loc = "Claude集計：JRA公式の結果（2019〜2025年）と手元の全レース、debug/2026-11-04/graded-trends/trends.txt"
+when = { race_name = ["鳴尾記念"], surface = "芝", distance_min = 1800, distance_max = 1800 }
+missing = "今年の確定枠順・各馬のふだんの位置取り。"
+
+[[rule]]
+id = "claude-trend2026-14-blood"
+claim = "父系ごとの3着内（人気からの見込み）：サンデー系 8走中1頭（見込み2.0）。3着内2回以上の父：なし。母の父：なし。7回では父・母の父ごとの走数が少なく、どれも偶然と区別できない。23レースをまとめると、人気のわりに多いのは母の父スペシャルウィーク（54走中19頭・見込み11.0）だけ。ただし20走以上の63組を見たうちの1つで、偶然でも1つ前後は出る数。（父が分かったのは14走中14走）"
+confidence = "low"
+derived = true
+kind = "race_reference"
+effect = 0
+status = "needs_data"
+source_loc = "Claude集計：JRA公式の結果（2019〜2025年）と手元の全レース、debug/2026-11-04/graded-trends/trends.txt"
+when = { race_name = ["鳴尾記念"], surface = "芝", distance_min = 1800, distance_max = 1800 }
+missing = "今年の出走馬の父・母の父。父系の分類は scripts/sireline.py（父方をさかのぼって最初に当たった始祖）。"
+
+[[rule]]
+id = "claude-trend2026-14-weather"
+claim = "1回の馬場：良1回。手元の芝の全レースでは、重・不良（101R）の1番人気が人気のわりに0.81倍（偶然でこの差以上1%）・6番人気以下1.33倍（1%未満）・1〜4枠1.20倍（1%未満）＝芝の道悪は人気薄と内枠が来やすい。稍重は人気どおり。"
+confidence = "low"
+derived = true
+kind = "race_reference"
+effect = 0
+status = "needs_data"
+source_loc = "Claude集計：JRA公式の結果（2019〜2025年）と手元の全レース、debug/2026-11-04/graded-trends/trends.txt"
+when = { race_name = ["鳴尾記念"], surface = "芝", distance_min = 1800, distance_max = 1800 }
+missing = "当日の馬場発表と天気。11〜12月の重賞は良が多く、このレースの道悪の回は少ない。"
+
+[[rule]]
+id = "claude-trend2026-15-favorite"
+claim = "チャンピオンズCの1番人気は2019〜2025年の7回で3-1-0-3。3着内4回は人気からの見込み4.4回と比べて人気どおり。6番人気以下は76頭中7頭が3着内（見込み6.3頭）で人気どおり。"
+confidence = "low"
+derived = true
+kind = "race_reference"
+effect = 0
+status = "needs_data"
+source_loc = "Claude集計：JRA公式の結果（2019〜2025年）と手元の全レース、debug/2026-11-04/graded-trends/trends.txt"
+when = { race_name = ["チャンピオンズC"], surface = "ダート", distance_min = 1800, distance_max = 1800 }
+missing = "今年の単勝オッズ（1番人気の信頼度はオッズでほぼ決まる。2026-11-04 fav-md）。"
+
+[[rule]]
+id = "claude-trend2026-15-frame"
+claim = "チャンピオンズCの3着内は1〜4枠14頭（人気からの見込み11.3頭）・5〜8枠7頭（9.8頭）で、人気どおり。同じコース（中京ダ1800）の手元の全レース91Rでは、1〜4枠が人気のわりに0.91倍・5〜8枠1.06倍で、枠の差は見えない。"
+confidence = "low"
+derived = true
+kind = "race_reference"
+effect = 0
+status = "needs_data"
+source_loc = "Claude集計：JRA公式の結果（2019〜2025年）と手元の全レース、debug/2026-11-04/graded-trends/trends.txt"
+when = { race_name = ["チャンピオンズC"], surface = "ダート", distance_min = 1800, distance_max = 1800 }
+missing = "今年の確定枠順・当日の馬場の内外の偏り。"
+
+[[rule]]
+id = "claude-trend2026-15-position"
+claim = "4角で前の1/3にいた馬の3着内は14頭（人気からの見込み11.8頭、1.19倍）、後ろの1/3は3頭（3.6頭、0.84倍）。どのレースでも前にいた馬は人気のわりに来る（手元の全レースで前1.24倍・後ろ0.50倍）ので、それと比べるとほかのレースとほぼ同じ形。同じコースの全レース69Rでは前1.17倍・後ろ0.58倍で、ほかのコースとほぼ同じ形。上がり3Fが最速だった馬は3-2-0-3（手元の全レースでは3着内66%）。"
+confidence = "low"
+derived = true
+kind = "race_reference"
+effect = 0
+status = "needs_data"
+source_loc = "Claude集計：JRA公式の結果（2019〜2025年）と手元の全レース、debug/2026-11-04/graded-trends/trends.txt"
+when = { race_name = ["チャンピオンズC"], surface = "ダート", distance_min = 1800, distance_max = 1800 }
+missing = "各馬のふだんの位置取り（先行か差しか）と、今年の先行馬の数。4角の位置は走ったあとに分かる数なので、そのまま予想には使えない。"
+
+[[rule]]
+id = "claude-trend2026-15-age_sex"
+claim = "3着内の数（年齢・性別ごと、人気からの見込みと比べて）：3歳 12頭中4頭（見込み4.2）・4歳 29頭中5頭（見込み5.5）・5歳 26頭中5頭（見込み5.2）・6歳以上 44頭中7頭（見込み6.3）・牝馬 6頭中1頭（見込み1.2）。どれも人気どおり。"
+confidence = "low"
+derived = true
+kind = "race_reference"
+effect = 0
+status = "needs_data"
+source_loc = "Claude集計：JRA公式の結果（2019〜2025年）と手元の全レース、debug/2026-11-04/graded-trends/trends.txt"
+when = { race_name = ["チャンピオンズC"], surface = "ダート", distance_min = 1800, distance_max = 1800 }
+missing = "今年の出走馬の年齢・性別。年齢の差の多くは、その年齢の馬の人気にもう入っている。"
+
+[[rule]]
+id = "claude-trend2026-15-jockey_sire"
+claim = "3着内2回以上の騎手：坂井 瑠星 4回・川田 将雅 3回・武 豊 2回・戸崎 圭太 2回。勝ち馬の父：キングカメハメハ（2回）・Lemon Drop Kid（2回）・ゴールドアリュール・シニスターミニスター・キズナ。どちらも数えただけで、人気と比べていない。"
+confidence = "low"
+derived = true
+kind = "race_reference"
+effect = 0
+status = "needs_data"
+source_loc = "Claude集計：JRA公式の結果（2019〜2025年）と手元の全レース、debug/2026-11-04/graded-trends/trends.txt"
+when = { race_name = ["チャンピオンズC"], surface = "ダート", distance_min = 1800, distance_max = 1800 }
+missing = "今年の騎手・父。7回では騎手や父の差は人気と分けられない。"
+
+[[rule]]
+id = "claude-trend2026-15-blood"
+claim = "父系ごとの3着内（人気からの見込み）：サンデー系 42走中9頭（見込み8.6）・キングマンボ系 19走中7頭（見込み4.4）・エーピーインディ系 17走中2頭（見込み3.4）・ストームキャット系 11走中0頭（見込み1.1）・ミスタープロスペクター系 8走中3頭（見込み1.2）。3着内2回以上の父：キングカメハメハ 12走中3頭（見込み2.6）・ゴールドアリュール 8走中3頭（見込み2.4）・キタサンブラック 4走中3頭（見込み1.3）・キズナ 8走中2頭（見込み1.8）・ドゥラメンテ 4走中2頭（見込み0.5）。母の父：Uncle Mo 3走中3頭（見込み1.0）・キングカメハメハ 8走中2頭（見込み2.0）・フレンチデピュティ 4走中2頭（見込み1.2）・デュランダル 3走中2頭（見込み1.0）。7回では父・母の父ごとの走数が少なく、どれも偶然と区別できない。23レースをまとめると、人気のわりに多いのは母の父スペシャルウィーク（54走中19頭・見込み11.0）だけ。ただし20走以上の63組を見たうちの1つで、偶然でも1つ前後は出る数。（父が分かったのは111走中111走）"
+confidence = "low"
+derived = true
+kind = "race_reference"
+effect = 0
+status = "needs_data"
+source_loc = "Claude集計：JRA公式の結果（2019〜2025年）と手元の全レース、debug/2026-11-04/graded-trends/trends.txt"
+when = { race_name = ["チャンピオンズC"], surface = "ダート", distance_min = 1800, distance_max = 1800 }
+missing = "今年の出走馬の父・母の父。父系の分類は scripts/sireline.py（父方をさかのぼって最初に当たった始祖）。"
+
+[[rule]]
+id = "claude-trend2026-15-weather"
+claim = "7回の馬場：良7回。手元のダートの全レースでは、稍重・重・不良でも1番人気・人気薄・枠は人気どおり（重・不良255Rで1番人気1.04倍）。"
+confidence = "low"
+derived = true
+kind = "race_reference"
+effect = 0
+status = "needs_data"
+source_loc = "Claude集計：JRA公式の結果（2019〜2025年）と手元の全レース、debug/2026-11-04/graded-trends/trends.txt"
+when = { race_name = ["チャンピオンズC"], surface = "ダート", distance_min = 1800, distance_max = 1800 }
+missing = "当日の馬場発表と天気。11〜12月の重賞は良が多く、このレースの道悪の回は少ない。"
+
+[[rule]]
+id = "claude-trend2026-16-favorite"
+claim = "中日新聞杯の1番人気は2019〜2025年の7回で0-1-1-5。3着内2回は人気からの見込み4.3回と比べて人気どおり。6番人気以下は87頭中9頭が3着内（見込み6.9頭）で人気どおり。"
+confidence = "low"
+derived = true
+kind = "race_reference"
+effect = 0
+status = "needs_data"
+source_loc = "Claude集計：JRA公式の結果（2019〜2025年）と手元の全レース、debug/2026-11-04/graded-trends/trends.txt"
+when = { race_name = ["中日新聞杯"], surface = "芝", distance_min = 2000, distance_max = 2000 }
+missing = "今年の単勝オッズ（1番人気の信頼度はオッズでほぼ決まる。2026-11-04 fav-md）。"
+
+[[rule]]
+id = "claude-trend2026-16-frame"
+claim = "中日新聞杯の3着内は1〜4枠12頭（人気からの見込み9.9頭）・5〜8枠9頭（11.2頭）で、人気どおり。同じコース（中京芝2000）の手元の全レース63Rでは、1〜4枠が人気のわりに0.96倍・5〜8枠1.03倍で、枠の差は見えない。"
+confidence = "low"
+derived = true
+kind = "race_reference"
+effect = 0
+status = "needs_data"
+source_loc = "Claude集計：JRA公式の結果（2019〜2025年）と手元の全レース、debug/2026-11-04/graded-trends/trends.txt"
+when = { race_name = ["中日新聞杯"], surface = "芝", distance_min = 2000, distance_max = 2000 }
+missing = "今年の確定枠順・当日の馬場の内外の偏り。"
+
+[[rule]]
+id = "claude-trend2026-16-position"
+claim = "4角で前の1/3にいた馬の3着内は11頭（人気からの見込み9.4頭、1.18倍）、後ろの1/3は4頭（4.9頭、0.81倍）。どのレースでも前にいた馬は人気のわりに来る（手元の全レースで前1.24倍・後ろ0.50倍）ので、それと比べるとほかのレースとほぼ同じ形。同じコースの全レース45Rでは前1.20倍・後ろ0.53倍で、ほかのコースとほぼ同じ形。上がり3Fが最速だった馬は2-1-0-5（手元の全レースでは3着内66%）。"
+confidence = "low"
+derived = true
+kind = "race_reference"
+effect = 0
+status = "needs_data"
+source_loc = "Claude集計：JRA公式の結果（2019〜2025年）と手元の全レース、debug/2026-11-04/graded-trends/trends.txt"
+when = { race_name = ["中日新聞杯"], surface = "芝", distance_min = 2000, distance_max = 2000 }
+missing = "各馬のふだんの位置取り（先行か差しか）と、今年の先行馬の数。4角の位置は走ったあとに分かる数なので、そのまま予想には使えない。"
+
+[[rule]]
+id = "claude-trend2026-16-age_sex"
+claim = "3着内の数（年齢・性別ごと、人気からの見込みと比べて）：3歳 11頭中3頭（見込み2.8）・4歳 42頭中10頭（見込み10.5）・5歳 36頭中5頭（見込み5.1）・6歳以上 33頭中3頭（見込み2.7）・牝馬 15頭中5頭（見込み1.4）は人気のわりにやや多いが、偶然の幅（偶然でこの差以上は1%）。印のないものは人気どおり。"
+confidence = "low"
+derived = true
+kind = "race_reference"
+effect = 0
+status = "needs_data"
+source_loc = "Claude集計：JRA公式の結果（2019〜2025年）と手元の全レース、debug/2026-11-04/graded-trends/trends.txt"
+when = { race_name = ["中日新聞杯"], surface = "芝", distance_min = 2000, distance_max = 2000 }
+missing = "今年の出走馬の年齢・性別。年齢の差の多くは、その年齢の馬の人気にもう入っている。"
+
+[[rule]]
+id = "claude-trend2026-16-jockey_sire"
+claim = "3着内2回以上の騎手：和田 竜二 2回・岩田 康誠 2回・横山 典弘 2回・西村 淳也 2回。勝ち馬の父：ディープインパクト（2回）・キングカメハメハ・キングズベスト・イスラボニータ・ドレフォン・ハーツクライ。どちらも数えただけで、人気と比べていない。"
+confidence = "low"
+derived = true
+kind = "race_reference"
+effect = 0
+status = "needs_data"
+source_loc = "Claude集計：JRA公式の結果（2019〜2025年）と手元の全レース、debug/2026-11-04/graded-trends/trends.txt"
+when = { race_name = ["中日新聞杯"], surface = "芝", distance_min = 2000, distance_max = 2000 }
+missing = "今年の騎手・父。7回では騎手や父の差は人気と分けられない。"
+
+[[rule]]
+id = "claude-trend2026-16-blood"
+claim = "父系ごとの3着内（人気からの見込み）：サンデー系 67走中13頭（見込み11.8）・キングマンボ系 26走中5頭（見込み4.7）・ダンチヒ系 8走中0頭（見込み1.2）・ロベルト系 5走中0頭（見込み0.6）。3着内2回以上の父：ディープインパクト 22走中3頭（見込み4.9）・ハーツクライ 7走中3頭（見込み1.0）・キングカメハメハ 8走中2頭（見込み1.6）・ダイワメジャー 5走中2頭（見込み0.6）。母の父：High Chaparral 3走中2頭（見込み0.3）・ブライアンズタイム 2走中2頭（見込み0.5）。7回では父・母の父ごとの走数が少なく、どれも偶然と区別できない。23レースをまとめると、人気のわりに多いのは母の父スペシャルウィーク（54走中19頭・見込み11.0）だけ。ただし20走以上の63組を見たうちの1つで、偶然でも1つ前後は出る数。（父が分かったのは122走中122走）"
+confidence = "low"
+derived = true
+kind = "race_reference"
+effect = 0
+status = "needs_data"
+source_loc = "Claude集計：JRA公式の結果（2019〜2025年）と手元の全レース、debug/2026-11-04/graded-trends/trends.txt"
+when = { race_name = ["中日新聞杯"], surface = "芝", distance_min = 2000, distance_max = 2000 }
+missing = "今年の出走馬の父・母の父。父系の分類は scripts/sireline.py（父方をさかのぼって最初に当たった始祖）。"
+
+[[rule]]
+id = "claude-trend2026-16-weather"
+claim = "7回の馬場：良7回。手元の芝の全レースでは、重・不良（101R）の1番人気が人気のわりに0.81倍（偶然でこの差以上1%）・6番人気以下1.33倍（1%未満）・1〜4枠1.20倍（1%未満）＝芝の道悪は人気薄と内枠が来やすい。稍重は人気どおり。"
+confidence = "low"
+derived = true
+kind = "race_reference"
+effect = 0
+status = "needs_data"
+source_loc = "Claude集計：JRA公式の結果（2019〜2025年）と手元の全レース、debug/2026-11-04/graded-trends/trends.txt"
+when = { race_name = ["中日新聞杯"], surface = "芝", distance_min = 2000, distance_max = 2000 }
+missing = "当日の馬場発表と天気。11〜12月の重賞は良が多く、このレースの道悪の回は少ない。"
+
+[[rule]]
+id = "claude-trend2026-17-favorite"
+claim = "カペラSの1番人気は2019〜2025年の7回で2-2-0-3。3着内4回は人気からの見込み4.4回と比べて人気どおり。6番人気以下は76頭中8頭が3着内（見込み6.3頭）で人気どおり。"
+confidence = "low"
+derived = true
+kind = "race_reference"
+effect = 0
+status = "needs_data"
+source_loc = "Claude集計：JRA公式の結果（2019〜2025年）と手元の全レース、debug/2026-11-04/graded-trends/trends.txt"
+when = { race_name = ["カペラS"], surface = "ダート", distance_min = 1200, distance_max = 1200 }
+missing = "今年の単勝オッズ（1番人気の信頼度はオッズでほぼ決まる。2026-11-04 fav-md）。"
+
+[[rule]]
+id = "claude-trend2026-17-frame"
+claim = "カペラSの3着内は1〜4枠11頭（人気からの見込み10.1頭）・5〜8枠10頭（11.0頭）で、人気どおり。同じコース（中山ダ1200）の手元の全レース218Rでは、1〜4枠が人気のわりに0.99倍・5〜8枠1.00倍で、枠の差は見えない。"
+confidence = "low"
+derived = true
+kind = "race_reference"
+effect = 0
+status = "needs_data"
+source_loc = "Claude集計：JRA公式の結果（2019〜2025年）と手元の全レース、debug/2026-11-04/graded-trends/trends.txt"
+when = { race_name = ["カペラS"], surface = "ダート", distance_min = 1200, distance_max = 1200 }
+missing = "今年の確定枠順・当日の馬場の内外の偏り。"
+
+[[rule]]
+id = "claude-trend2026-17-position"
+claim = "4角で前の1/3にいた馬の3着内は11頭（人気からの見込み9.5頭、1.16倍）、後ろの1/3は1頭（5.1頭、0.20倍）。どのレースでも前にいた馬は人気のわりに来る（手元の全レースで前1.24倍・後ろ0.50倍）ので、それと比べるとほかのレースとほぼ同じ形。同じコースの全レース134Rでは前1.31倍・後ろ0.30倍で、ほかのコースより前に残る馬が多く、後ろからは届きにくい（偶然でこの差は1%未満）。上がり3Fが最速だった馬は2-0-0-5（手元の全レースでは3着内66%）。"
+confidence = "low"
+derived = true
+kind = "race_reference"
+effect = 0
+status = "needs_data"
+source_loc = "Claude集計：JRA公式の結果（2019〜2025年）と手元の全レース、debug/2026-11-04/graded-trends/trends.txt"
+when = { race_name = ["カペラS"], surface = "ダート", distance_min = 1200, distance_max = 1200 }
+missing = "各馬のふだんの位置取り（先行か差しか）と、今年の先行馬の数。4角の位置は走ったあとに分かる数なので、そのまま予想には使えない。"
+
+[[rule]]
+id = "claude-trend2026-17-age_sex"
+claim = "3着内の数（年齢・性別ごと、人気からの見込みと比べて）：3歳 17頭中6頭（見込み5.4）・4歳 25頭中6頭（見込み5.8）・5歳 33頭中5頭（見込み3.9）・6歳以上 36頭中4頭（見込み5.9）・牝馬 21頭中2頭（見込み3.8）。どれも人気どおり。"
+confidence = "low"
+derived = true
+kind = "race_reference"
+effect = 0
+status = "needs_data"
+source_loc = "Claude集計：JRA公式の結果（2019〜2025年）と手元の全レース、debug/2026-11-04/graded-trends/trends.txt"
+when = { race_name = ["カペラS"], surface = "ダート", distance_min = 1200, distance_max = 1200 }
+missing = "今年の出走馬の年齢・性別。年齢の差の多くは、その年齢の馬の人気にもう入っている。"
+
+[[rule]]
+id = "claude-trend2026-17-jockey_sire"
+claim = "3着内2回以上の騎手：三浦 皇成 3回。勝ち馬の父：Spring At Last・オルフェーヴル・パドトロワ・ラニ・ロードカナロア・アポロキングダム・Volatile。どちらも数えただけで、人気と比べていない。"
+confidence = "low"
+derived = true
+kind = "race_reference"
+effect = 0
+status = "needs_data"
+source_loc = "Claude集計：JRA公式の結果（2019〜2025年）と手元の全レース、debug/2026-11-04/graded-trends/trends.txt"
+when = { race_name = ["カペラS"], surface = "ダート", distance_min = 1200, distance_max = 1200 }
+missing = "今年の騎手・父。7回では騎手や父の差は人気と分けられない。"
+
+[[rule]]
+id = "claude-trend2026-17-blood"
+claim = "父系ごとの3着内（人気からの見込み）：ミスタープロスペクター系 28走中3頭（見込み4.7）・サンデー系 23走中4頭（見込み3.7）・キングマンボ系 17走中7頭（見込み5.2）・ストームキャット系 12走中2頭（見込み1.6）・エーピーインディ系 11走中1頭（見込み2.0）・ロベルト系 7走中1頭（見込み1.7）。3着内2回以上の父：ロードカナロア 9走中4頭（見込み1.9）・ヴァーミリアン 3走中2頭（見込み1.8）・オルフェーヴル 3走中2頭（見込み0.9）・パドトロワ 2走中2頭（見込み0.9）。母の父：スペシャルウィーク 6走中2頭（見込み2.0）・クロフネ 5走中2頭（見込み1.8）・バブルガムフェロー 2走中2頭（見込み0.9）。7回では父・母の父ごとの走数が少なく、どれも偶然と区別できない。23レースをまとめると、人気のわりに多いのは母の父スペシャルウィーク（54走中19頭・見込み11.0）だけ。ただし20走以上の63組を見たうちの1つで、偶然でも1つ前後は出る数。（父が分かったのは111走中111走）"
+confidence = "low"
+derived = true
+kind = "race_reference"
+effect = 0
+status = "needs_data"
+source_loc = "Claude集計：JRA公式の結果（2019〜2025年）と手元の全レース、debug/2026-11-04/graded-trends/trends.txt"
+when = { race_name = ["カペラS"], surface = "ダート", distance_min = 1200, distance_max = 1200 }
+missing = "今年の出走馬の父・母の父。父系の分類は scripts/sireline.py（父方をさかのぼって最初に当たった始祖）。"
+
+[[rule]]
+id = "claude-trend2026-17-weather"
+claim = "7回の馬場：良6回・稍重1回。道悪だった回の1番人気：2025年（曇稍重）1着。手元のダートの全レースでは、稍重・重・不良でも1番人気・人気薄・枠は人気どおり（重・不良255Rで1番人気1.04倍）。"
+confidence = "low"
+derived = true
+kind = "race_reference"
+effect = 0
+status = "needs_data"
+source_loc = "Claude集計：JRA公式の結果（2019〜2025年）と手元の全レース、debug/2026-11-04/graded-trends/trends.txt"
+when = { race_name = ["カペラS"], surface = "ダート", distance_min = 1200, distance_max = 1200 }
+missing = "当日の馬場発表と天気。11〜12月の重賞は良が多く、このレースの道悪の回は少ない。"
+
+[[rule]]
+id = "claude-trend2026-18-favorite"
+claim = "阪神JFの1番人気は2019〜2025年の7回で2-0-0-5。3着内2回は人気からの見込み4.3回と比べて人気どおり。6番人気以下は89頭中8頭が3着内（見込み7.0頭）で人気どおり。"
+confidence = "low"
+derived = true
+kind = "race_reference"
+effect = 0
+status = "needs_data"
+source_loc = "Claude集計：JRA公式の結果（2019〜2025年）と手元の全レース、debug/2026-11-04/graded-trends/trends.txt"
+when = { race_name = ["阪神JF"], surface = "芝", distance_min = 1600, distance_max = 1600 }
+missing = "今年の単勝オッズ（1番人気の信頼度はオッズでほぼ決まる。2026-11-04 fav-md）。"
+
+[[rule]]
+id = "claude-trend2026-18-frame"
+claim = "阪神JFの3着内は1〜4枠9頭（人気からの見込み8.9頭）・5〜8枠12頭（12.2頭）で、人気どおり。同じコース（阪神芝1600・外回り）の手元の全レース122Rでは、1〜4枠が人気のわりに1.07倍・5〜8枠0.93倍で、枠の差は見えない。"
+confidence = "low"
+derived = true
+kind = "race_reference"
+effect = 0
+status = "needs_data"
+source_loc = "Claude集計：JRA公式の結果（2019〜2025年）と手元の全レース、debug/2026-11-04/graded-trends/trends.txt"
+when = { race_name = ["阪神JF"], surface = "芝", distance_min = 1600, distance_max = 1600 }
+missing = "今年の確定枠順・当日の馬場の内外の偏り。"
+
+[[rule]]
+id = "claude-trend2026-18-position"
+claim = "4角で前の1/3にいた馬の3着内は8頭（人気からの見込み7.6頭、1.05倍）、後ろの1/3は2頭（5.6頭、0.36倍）。どのレースでも前にいた馬は人気のわりに来る（手元の全レースで前1.24倍・後ろ0.50倍）ので、それと比べるとほかのレースとほぼ同じ形。同じコースの全レース88Rでは前1.15倍・後ろ0.68倍で、ほかのコースよりやや差し・追い込みが届くが、偶然の幅（偶然でこの差以上は5%）。上がり3Fが最速だった馬は2-2-1-2（手元の全レースでは3着内66%）。"
+confidence = "low"
+derived = true
+kind = "race_reference"
+effect = 0
+status = "needs_data"
+source_loc = "Claude集計：JRA公式の結果（2019〜2025年）と手元の全レース、debug/2026-11-04/graded-trends/trends.txt"
+when = { race_name = ["阪神JF"], surface = "芝", distance_min = 1600, distance_max = 1600 }
+missing = "各馬のふだんの位置取り（先行か差しか）と、今年の先行馬の数。4角の位置は走ったあとに分かる数なので、そのまま予想には使えない。"
+
+[[rule]]
+id = "claude-trend2026-18-jockey_sire"
+claim = "3着内2回以上の騎手：M.デムーロ 3回・吉田 隼人 2回・C.ルメール 2回・川田 将雅 2回。勝ち馬の父：ダイワメジャー（2回）・クロフネ・エピファネイア・ドゥラメンテ・ハービンジャー・ドレフォン。どちらも数えただけで、人気と比べていない。"
+confidence = "low"
+derived = true
+kind = "race_reference"
+effect = 0
+status = "needs_data"
+source_loc = "Claude集計：JRA公式の結果（2019〜2025年）と手元の全レース、debug/2026-11-04/graded-trends/trends.txt"
+when = { race_name = ["阪神JF"], surface = "芝", distance_min = 1600, distance_max = 1600 }
+missing = "今年の騎手・父。7回では騎手や父の差は人気と分けられない。"
+
+[[rule]]
+id = "claude-trend2026-18-blood"
+claim = "父系ごとの3着内（人気からの見込み）：サンデー系 58走中11頭（見込み10.5）・キングマンボ系 18走中3頭（見込み3.5）・ロベルト系 15走中2頭（見込み2.9）・ミスタープロスペクター系 9走中1頭（見込み0.6）・ストームキャット系 6走中1頭（見込み1.0）・サドラーズウェルズ系 6走中1頭（見込み0.3）。3着内2回以上の父：エピファネイア 7走中2頭（見込み2.0）・ダイワメジャー 4走中2頭（見込み0.7）・サトノダイヤモンド 2走中2頭（見込み0.2）。母の父：キングカメハメハ 3走中3頭（見込み0.8）・ダイワメジャー 7走中2頭（見込み2.3）。7回では父・母の父ごとの走数が少なく、キングカメハメハは偶然でこの差が1%未満だが、23レースで約265組を見たので偶然でも数組は出る。23レースをまとめると、人気のわりに多いのは母の父スペシャルウィーク（54走中19頭・見込み11.0）だけ。ただし20走以上の63組を見たうちの1つで、偶然でも1つ前後は出る数。（父が分かったのは124走中124走）"
+confidence = "low"
+derived = true
+kind = "race_reference"
+effect = 0
+status = "needs_data"
+source_loc = "Claude集計：JRA公式の結果（2019〜2025年）と手元の全レース、debug/2026-11-04/graded-trends/trends.txt"
+when = { race_name = ["阪神JF"], surface = "芝", distance_min = 1600, distance_max = 1600 }
+missing = "今年の出走馬の父・母の父。父系の分類は scripts/sireline.py（父方をさかのぼって最初に当たった始祖）。"
+
+[[rule]]
+id = "claude-trend2026-18-weather"
+claim = "7回の馬場：良7回。手元の芝の全レースでは、重・不良（101R）の1番人気が人気のわりに0.81倍（偶然でこの差以上1%）・6番人気以下1.33倍（1%未満）・1〜4枠1.20倍（1%未満）＝芝の道悪は人気薄と内枠が来やすい。稍重は人気どおり。"
+confidence = "low"
+derived = true
+kind = "race_reference"
+effect = 0
+status = "needs_data"
+source_loc = "Claude集計：JRA公式の結果（2019〜2025年）と手元の全レース、debug/2026-11-04/graded-trends/trends.txt"
+when = { race_name = ["阪神JF"], surface = "芝", distance_min = 1600, distance_max = 1600 }
+missing = "当日の馬場発表と天気。11〜12月の重賞は良が多く、このレースの道悪の回は少ない。"
+
+[[rule]]
+id = "claude-trend2026-19-favorite"
+claim = "ターコイズSの1番人気は2019〜2025年の7回で2-0-1-4。3着内3回は人気からの見込み4.4回と比べて人気どおり。6番人気以下は77頭中8頭が3着内（見込み6.4頭）で人気どおり。"
+confidence = "low"
+derived = true
+kind = "race_reference"
+effect = 0
+status = "needs_data"
+source_loc = "Claude集計：JRA公式の結果（2019〜2025年）と手元の全レース、debug/2026-11-04/graded-trends/trends.txt"
+when = { race_name = ["ターコイズS"], surface = "芝", distance_min = 1600, distance_max = 1600 }
+missing = "今年の単勝オッズ（1番人気の信頼度はオッズでほぼ決まる。2026-11-04 fav-md）。"
+
+[[rule]]
+id = "claude-trend2026-19-frame"
+claim = "ターコイズSの3着内は1〜4枠13頭（人気からの見込み12.6頭）・5〜8枠8頭（8.6頭）で、人気どおり。同じコース（中山芝1600・外回り）の手元の全レース110Rでは、1〜4枠が人気のわりに1.11倍・5〜8枠0.89倍で、1〜4枠がやや来ているが、偶然の幅（偶然でこの差以上は9%）。"
+confidence = "low"
+derived = true
+kind = "race_reference"
+effect = 0
+status = "needs_data"
+source_loc = "Claude集計：JRA公式の結果（2019〜2025年）と手元の全レース、debug/2026-11-04/graded-trends/trends.txt"
+when = { race_name = ["ターコイズS"], surface = "芝", distance_min = 1600, distance_max = 1600 }
+missing = "今年の確定枠順・当日の馬場の内外の偏り。"
+
+[[rule]]
+id = "claude-trend2026-19-position"
+claim = "4角で前の1/3にいた馬の3着内は15頭（人気からの見込み11.3頭、1.33倍）、後ろの1/3は2頭（5.1頭、0.39倍）。どのレースでも前にいた馬は人気のわりに来る（手元の全レースで前1.24倍・後ろ0.50倍）ので、それと比べるとほかのレースとほぼ同じ形。同じコースの全レース69Rでは前1.29倍・後ろ0.26倍で、ほかのコースよりやや前に残る馬が多く、後ろからは届きにくいが、偶然の幅（偶然でこの差以上は2%）。上がり3Fが最速だった馬は1-0-1-6（手元の全レースでは3着内66%）。"
+confidence = "low"
+derived = true
+kind = "race_reference"
+effect = 0
+status = "needs_data"
+source_loc = "Claude集計：JRA公式の結果（2019〜2025年）と手元の全レース、debug/2026-11-04/graded-trends/trends.txt"
+when = { race_name = ["ターコイズS"], surface = "芝", distance_min = 1600, distance_max = 1600 }
+missing = "各馬のふだんの位置取り（先行か差しか）と、今年の先行馬の数。4角の位置は走ったあとに分かる数なので、そのまま予想には使えない。"
+
+[[rule]]
+id = "claude-trend2026-19-age_sex"
+claim = "3着内の数（年齢・性別ごと、人気からの見込みと比べて）：3歳 27頭中4頭（見込み7.4）・4歳 43頭中12頭（見込み8.1）・5歳 32頭中3頭（見込み4.7）・6歳以上 10頭中2頭（見込み1.0）。どれも人気どおり。"
+confidence = "low"
+derived = true
+kind = "race_reference"
+effect = 0
+status = "needs_data"
+source_loc = "Claude集計：JRA公式の結果（2019〜2025年）と手元の全レース、debug/2026-11-04/graded-trends/trends.txt"
+when = { race_name = ["ターコイズS"], surface = "芝", distance_min = 1600, distance_max = 1600 }
+missing = "今年の出走馬の年齢・性別。年齢の差の多くは、その年齢の馬の人気にもう入っている。"
+
+[[rule]]
+id = "claude-trend2026-19-jockey_sire"
+claim = "3着内2回以上の騎手：M.デムーロ 4回・C.ルメール 2回・和田 竜二 2回・岩田 望来 2回。勝ち馬の父：ディープインパクト（3回）・キングズベスト（2回）・ロードカナロア・トーセンラー。どちらも数えただけで、人気と比べていない。"
+confidence = "low"
+derived = true
+kind = "race_reference"
+effect = 0
+status = "needs_data"
+source_loc = "Claude集計：JRA公式の結果（2019〜2025年）と手元の全レース、debug/2026-11-04/graded-trends/trends.txt"
+when = { race_name = ["ターコイズS"], surface = "芝", distance_min = 1600, distance_max = 1600 }
+missing = "今年の騎手・父。7回では騎手や父の差は人気と分けられない。"
+
+[[rule]]
+id = "claude-trend2026-19-blood"
+claim = "父系ごとの3着内（人気からの見込み）：サンデー系 63走中12頭（見込み11.4）・キングマンボ系 28走中6頭（見込み6.4）・ロベルト系 7走中2頭（見込み1.2）。3着内2回以上の父：ディープインパクト 18走中4頭（見込み3.5）・オルフェーヴル 8走中4頭（見込み1.6）・キングズベスト 4走中3頭（見込み1.1）・ルーラーシップ 3走中2頭（見込み0.6）・スクリーンヒーロー 2走中2頭（見込み0.5）。母の父：マンハッタンカフェ 6走中3頭（見込み1.3）・ディープインパクト 3走中2頭（見込み0.9）・Kingmambo 3走中2頭（見込み0.7）・Dynaformer 2走中2頭（見込み0.8）。7回では父・母の父ごとの走数が少なく、どれも偶然と区別できない。23レースをまとめると、人気のわりに多いのは母の父スペシャルウィーク（54走中19頭・見込み11.0）だけ。ただし20走以上の63組を見たうちの1つで、偶然でも1つ前後は出る数。（父が分かったのは112走中112走）"
+confidence = "low"
+derived = true
+kind = "race_reference"
+effect = 0
+status = "needs_data"
+source_loc = "Claude集計：JRA公式の結果（2019〜2025年）と手元の全レース、debug/2026-11-04/graded-trends/trends.txt"
+when = { race_name = ["ターコイズS"], surface = "芝", distance_min = 1600, distance_max = 1600 }
+missing = "今年の出走馬の父・母の父。父系の分類は scripts/sireline.py（父方をさかのぼって最初に当たった始祖）。"
+
+[[rule]]
+id = "claude-trend2026-19-weather"
+claim = "7回の馬場：良6回・稍重1回。道悪だった回の1番人気：2021年（晴稍重）7着。手元の芝の全レースでは、重・不良（101R）の1番人気が人気のわりに0.81倍（偶然でこの差以上1%）・6番人気以下1.33倍（1%未満）・1〜4枠1.20倍（1%未満）＝芝の道悪は人気薄と内枠が来やすい。稍重は人気どおり。"
+confidence = "low"
+derived = true
+kind = "race_reference"
+effect = 0
+status = "needs_data"
+source_loc = "Claude集計：JRA公式の結果（2019〜2025年）と手元の全レース、debug/2026-11-04/graded-trends/trends.txt"
+when = { race_name = ["ターコイズS"], surface = "芝", distance_min = 1600, distance_max = 1600 }
+missing = "当日の馬場発表と天気。11〜12月の重賞は良が多く、このレースの道悪の回は少ない。"
+
+[[rule]]
+id = "claude-trend2026-20-favorite"
+claim = "朝日杯FSの1番人気は2019〜2025年の7回で3-1-2-1。3着内6回は人気からの見込み4.4回と比べて人気どおり。6番人気以下は76頭中3頭が3着内（見込み6.5頭）で人気どおり。"
+confidence = "low"
+derived = true
+kind = "race_reference"
+effect = 0
+status = "needs_data"
+source_loc = "Claude集計：JRA公式の結果（2019〜2025年）と手元の全レース、debug/2026-11-04/graded-trends/trends.txt"
+when = { race_name = ["朝日杯FS"], surface = "芝", distance_min = 1600, distance_max = 1600 }
+missing = "今年の単勝オッズ（1番人気の信頼度はオッズでほぼ決まる。2026-11-04 fav-md）。"
+
+[[rule]]
+id = "claude-trend2026-20-frame"
+claim = "朝日杯FSの3着内は1〜4枠14頭（人気からの見込み11.5頭）・5〜8枠7頭（9.5頭）で、人気どおり。同じコース（阪神芝1600・外回り）の手元の全レース122Rでは、1〜4枠が人気のわりに1.07倍・5〜8枠0.93倍で、枠の差は見えない。"
+confidence = "low"
+derived = true
+kind = "race_reference"
+effect = 0
+status = "needs_data"
+source_loc = "Claude集計：JRA公式の結果（2019〜2025年）と手元の全レース、debug/2026-11-04/graded-trends/trends.txt"
+when = { race_name = ["朝日杯FS"], surface = "芝", distance_min = 1600, distance_max = 1600 }
+missing = "今年の確定枠順・当日の馬場の内外の偏り。"
+
+[[rule]]
+id = "claude-trend2026-20-position"
+claim = "4角で前の1/3にいた馬の3着内は10頭（人気からの見込み10.0頭、1.00倍）、後ろの1/3は2頭（3.7頭、0.55倍）。どのレースでも前にいた馬は人気のわりに来る（手元の全レースで前1.24倍・後ろ0.50倍）ので、それと比べるとほかのレースとほぼ同じ形。同じコースの全レース88Rでは前1.15倍・後ろ0.68倍で、ほかのコースよりやや差し・追い込みが届くが、偶然の幅（偶然でこの差以上は5%）。上がり3Fが最速だった馬は3-3-1-2（手元の全レースでは3着内66%）。"
+confidence = "low"
+derived = true
+kind = "race_reference"
+effect = 0
+status = "needs_data"
+source_loc = "Claude集計：JRA公式の結果（2019〜2025年）と手元の全レース、debug/2026-11-04/graded-trends/trends.txt"
+when = { race_name = ["朝日杯FS"], surface = "芝", distance_min = 1600, distance_max = 1600 }
+missing = "各馬のふだんの位置取り（先行か差しか）と、今年の先行馬の数。4角の位置は走ったあとに分かる数なので、そのまま予想には使えない。"
+
+[[rule]]
+id = "claude-trend2026-20-age_sex"
+claim = "3着内の数（年齢・性別ごと、人気からの見込みと比べて）：牝馬 4頭中1頭（見込み0.4）。どれも人気どおり。"
+confidence = "low"
+derived = true
+kind = "race_reference"
+effect = 0
+status = "needs_data"
+source_loc = "Claude集計：JRA公式の結果（2019〜2025年）と手元の全レース、debug/2026-11-04/graded-trends/trends.txt"
+when = { race_name = ["朝日杯FS"], surface = "芝", distance_min = 1600, distance_max = 1600 }
+missing = "今年の出走馬の年齢・性別。年齢の差の多くは、その年齢の馬の人気にもう入っている。"
+
+[[rule]]
+id = "claude-trend2026-20-jockey_sire"
+claim = "3着内2回以上の騎手：川田 将雅 4回・武 豊 3回・C.デムーロ 3回・坂井 瑠星 2回。勝ち馬の父：ハーツクライ（2回）・Frankel・ルーラーシップ・Palace Malice・モーリス・サートゥルナーリア。どちらも数えただけで、人気と比べていない。"
+confidence = "low"
+derived = true
+kind = "race_reference"
+effect = 0
+status = "needs_data"
+source_loc = "Claude集計：JRA公式の結果（2019〜2025年）と手元の全レース、debug/2026-11-04/graded-trends/trends.txt"
+when = { race_name = ["朝日杯FS"], surface = "芝", distance_min = 1600, distance_max = 1600 }
+missing = "今年の騎手・父。7回では騎手や父の差は人気と分けられない。"
+
+[[rule]]
+id = "claude-trend2026-20-blood"
+claim = "父系ごとの3着内（人気からの見込み）：サンデー系 42走中8頭（見込み7.7）・キングマンボ系 18走中6頭（見込み3.8）・ロベルト系 16走中1頭（見込み2.9）・ストームキャット系 11走中1頭（見込み1.7）・サドラーズウェルズ系 7走中2頭（見込み1.7）・ナスルーラ系 5走中1頭（見込み1.1）。3着内2回以上の父：ロードカナロア 5走中2頭（見込み0.9）・ルーラーシップ 3走中2頭（見込み0.6）・Frankel 3走中2頭（見込み0.7）・ハーツクライ 2走中2頭（見込み1.0）。母の父：ディープインパクト 13走中3頭（見込み3.0）・ハーツクライ 4走中3頭（見込み1.3）・キングカメハメハ 8走中2頭（見込み1.5）。7回では父・母の父ごとの走数が少なく、どれも偶然と区別できない。23レースをまとめると、人気のわりに多いのは母の父スペシャルウィーク（54走中19頭・見込み11.0）だけ。ただし20走以上の63組を見たうちの1つで、偶然でも1つ前後は出る数。（父が分かったのは111走中111走）"
+confidence = "low"
+derived = true
+kind = "race_reference"
+effect = 0
+status = "needs_data"
+source_loc = "Claude集計：JRA公式の結果（2019〜2025年）と手元の全レース、debug/2026-11-04/graded-trends/trends.txt"
+when = { race_name = ["朝日杯FS"], surface = "芝", distance_min = 1600, distance_max = 1600 }
+missing = "今年の出走馬の父・母の父。父系の分類は scripts/sireline.py（父方をさかのぼって最初に当たった始祖）。"
+
+[[rule]]
+id = "claude-trend2026-20-weather"
+claim = "7回の馬場：良6回・重・不良1回。道悪だった回の1番人気：2025年（小雨重）3着。手元の芝の全レースでは、重・不良（101R）の1番人気が人気のわりに0.81倍（偶然でこの差以上1%）・6番人気以下1.33倍（1%未満）・1〜4枠1.20倍（1%未満）＝芝の道悪は人気薄と内枠が来やすい。稍重は人気どおり。"
+confidence = "low"
+derived = true
+kind = "race_reference"
+effect = 0
+status = "needs_data"
+source_loc = "Claude集計：JRA公式の結果（2019〜2025年）と手元の全レース、debug/2026-11-04/graded-trends/trends.txt"
+when = { race_name = ["朝日杯FS"], surface = "芝", distance_min = 1600, distance_max = 1600 }
+missing = "当日の馬場発表と天気。11〜12月の重賞は良が多く、このレースの道悪の回は少ない。"
+
+[[rule]]
+id = "claude-trend2026-21-favorite"
+claim = "ホープフルSの1番人気は2019〜2025年の7回で4-0-0-3。3着内4回は人気からの見込み4.4回と比べて人気どおり。6番人気以下は75頭中9頭が3着内（見込み6.3頭）で人気どおり。"
+confidence = "low"
+derived = true
+kind = "race_reference"
+effect = 0
+status = "needs_data"
+source_loc = "Claude集計：JRA公式の結果（2019〜2025年）と手元の全レース、debug/2026-11-04/graded-trends/trends.txt"
+when = { race_name = ["ホープフルS"], surface = "芝", distance_min = 2000, distance_max = 2000 }
+missing = "今年の単勝オッズ（1番人気の信頼度はオッズでほぼ決まる。2026-11-04 fav-md）。"
+
+[[rule]]
+id = "claude-trend2026-21-frame"
+claim = "ホープフルSの3着内は1〜4枠12頭（人気からの見込み9.2頭）・5〜8枠9頭（11.2頭）で、人気どおり。同じコース（中山芝2000）の手元の全レース99Rでは、1〜4枠が人気のわりに1.07倍・5〜8枠0.95倍で、枠の差は見えない。"
+confidence = "low"
+derived = true
+kind = "race_reference"
+effect = 0
+status = "needs_data"
+source_loc = "Claude集計：JRA公式の結果（2019〜2025年）と手元の全レース、debug/2026-11-04/graded-trends/trends.txt"
+when = { race_name = ["ホープフルS"], surface = "芝", distance_min = 2000, distance_max = 2000 }
+missing = "今年の確定枠順・当日の馬場の内外の偏り。"
+
+[[rule]]
+id = "claude-trend2026-21-position"
+claim = "4角で前の1/3にいた馬の3着内は15頭（人気からの見込み10.1頭、1.48倍）、後ろの1/3は0頭（3.6頭、0.00倍）。どのレースでも前にいた馬は人気のわりに来る（手元の全レースで前1.24倍・後ろ0.50倍）ので、それと比べるとほかのレースとほぼ同じ形。同じコースの全レース67Rでは前1.34倍・後ろ0.15倍で、ほかのコースより前に残る馬が多く、後ろからは届きにくい（偶然でこの差は1%未満）。上がり3Fが最速だった馬は4-2-2-5（手元の全レースでは3着内66%）。"
+confidence = "low"
+derived = true
+kind = "race_reference"
+effect = 0
+status = "needs_data"
+source_loc = "Claude集計：JRA公式の結果（2019〜2025年）と手元の全レース、debug/2026-11-04/graded-trends/trends.txt"
+when = { race_name = ["ホープフルS"], surface = "芝", distance_min = 2000, distance_max = 2000 }
+missing = "各馬のふだんの位置取り（先行か差しか）と、今年の先行馬の数。4角の位置は走ったあとに分かる数なので、そのまま予想には使えない。"
+
+[[rule]]
+id = "claude-trend2026-21-age_sex"
+claim = "3着内の数（年齢・性別ごと、人気からの見込みと比べて）：牝馬 3頭中1頭（見込み0.7）。どれも人気どおり。"
+confidence = "low"
+derived = true
+kind = "race_reference"
+effect = 0
+status = "needs_data"
+source_loc = "Claude集計：JRA公式の結果（2019〜2025年）と手元の全レース、debug/2026-11-04/graded-trends/trends.txt"
+when = { race_name = ["ホープフルS"], surface = "芝", distance_min = 2000, distance_max = 2000 }
+missing = "今年の出走馬の年齢・性別。年齢の差の多くは、その年齢の馬の人気にもう入っている。"
+
+[[rule]]
+id = "claude-trend2026-21-jockey_sire"
+claim = "3着内2回以上の騎手：C.ルメール 4回・B.ムルザバエフ 2回・松山 弘平 2回。勝ち馬の父：ディープインパクト（2回）・ジャスタウェイ・ドゥラメンテ・スワーヴリチャード・キタサンブラック・ワールドプレミア。どちらも数えただけで、人気と比べていない。"
+confidence = "low"
+derived = true
+kind = "race_reference"
+effect = 0
+status = "needs_data"
+source_loc = "Claude集計：JRA公式の結果（2019〜2025年）と手元の全レース、debug/2026-11-04/graded-trends/trends.txt"
+when = { race_name = ["ホープフルS"], surface = "芝", distance_min = 2000, distance_max = 2000 }
+missing = "今年の騎手・父。7回では騎手や父の差は人気と分けられない。"
+
+[[rule]]
+id = "claude-trend2026-21-blood"
+claim = "父系ごとの3着内（人気からの見込み）：サンデー系 61走中12頭（見込み12.8）・キングマンボ系 25走中3頭（見込み3.5）・ロベルト系 8走中3頭（見込み1.8）・ダンチヒ系 5走中1頭（見込み1.2）。3着内2回以上の父：ディープインパクト 8走中4頭（見込み3.1）・エピファネイア 6走中2頭（見込み1.7）。母の父：ディープインパクト 7走中2頭（見込み1.6）。7回では父・母の父ごとの走数が少なく、どれも偶然と区別できない。23レースをまとめると、人気のわりに多いのは母の父スペシャルウィーク（54走中19頭・見込み11.0）だけ。ただし20走以上の63組を見たうちの1つで、偶然でも1つ前後は出る数。（父が分かったのは109走中109走）"
+confidence = "low"
+derived = true
+kind = "race_reference"
+effect = 0
+status = "needs_data"
+source_loc = "Claude集計：JRA公式の結果（2019〜2025年）と手元の全レース、debug/2026-11-04/graded-trends/trends.txt"
+when = { race_name = ["ホープフルS"], surface = "芝", distance_min = 2000, distance_max = 2000 }
+missing = "今年の出走馬の父・母の父。父系の分類は scripts/sireline.py（父方をさかのぼって最初に当たった始祖）。"
+
+[[rule]]
+id = "claude-trend2026-21-weather"
+claim = "7回の馬場：良7回。手元の芝の全レースでは、重・不良（101R）の1番人気が人気のわりに0.81倍（偶然でこの差以上1%）・6番人気以下1.33倍（1%未満）・1〜4枠1.20倍（1%未満）＝芝の道悪は人気薄と内枠が来やすい。稍重は人気どおり。"
+confidence = "low"
+derived = true
+kind = "race_reference"
+effect = 0
+status = "needs_data"
+source_loc = "Claude集計：JRA公式の結果（2019〜2025年）と手元の全レース、debug/2026-11-04/graded-trends/trends.txt"
+when = { race_name = ["ホープフルS"], surface = "芝", distance_min = 2000, distance_max = 2000 }
+missing = "当日の馬場発表と天気。11〜12月の重賞は良が多く、このレースの道悪の回は少ない。"
+
+[[rule]]
+id = "claude-trend2026-22-favorite"
+claim = "阪神Cの1番人気は2019〜2025年の7回で3-1-1-2。3着内5回は人気からの見込み4.3回と比べて人気どおり。6番人気以下は85頭中5頭が3着内（見込み6.8頭）で人気どおり。"
+confidence = "low"
+derived = true
+kind = "race_reference"
+effect = 0
+status = "needs_data"
+source_loc = "Claude集計：JRA公式の結果（2019〜2025年）と手元の全レース、debug/2026-11-04/graded-trends/trends.txt"
+when = { race_name = ["阪神C"], surface = "芝", distance_min = 1400, distance_max = 1400 }
+missing = "今年の単勝オッズ（1番人気の信頼度はオッズでほぼ決まる。2026-11-04 fav-md）。"
+
+[[rule]]
+id = "claude-trend2026-22-frame"
+claim = "阪神Cの3着内は1〜4枠8頭（人気からの見込み8.1頭）・5〜8枠13頭（13.0頭）で、人気どおり。同じコース（阪神芝1400）の手元の全レース69Rでは、1〜4枠が人気のわりに1.10倍・5〜8枠0.92倍で、枠の差は見えない。"
+confidence = "low"
+derived = true
+kind = "race_reference"
+effect = 0
+status = "needs_data"
+source_loc = "Claude集計：JRA公式の結果（2019〜2025年）と手元の全レース、debug/2026-11-04/graded-trends/trends.txt"
+when = { race_name = ["阪神C"], surface = "芝", distance_min = 1400, distance_max = 1400 }
+missing = "今年の確定枠順・当日の馬場の内外の偏り。"
+
+[[rule]]
+id = "claude-trend2026-22-position"
+claim = "4角で前の1/3にいた馬の3着内は10頭（人気からの見込み9.1頭、1.09倍）、後ろの1/3は5頭（5.4頭、0.93倍）。どのレースでも前にいた馬は人気のわりに来る（手元の全レースで前1.24倍・後ろ0.50倍）ので、それと比べるとほかのレースとほぼ同じ形。同じコースの全レース51Rでは前1.24倍・後ろ0.68倍で、ほかのコースとほぼ同じ形。上がり3Fが最速だった馬は2-2-2-1（手元の全レースでは3着内66%）。"
+confidence = "low"
+derived = true
+kind = "race_reference"
+effect = 0
+status = "needs_data"
+source_loc = "Claude集計：JRA公式の結果（2019〜2025年）と手元の全レース、debug/2026-11-04/graded-trends/trends.txt"
+when = { race_name = ["阪神C"], surface = "芝", distance_min = 1400, distance_max = 1400 }
+missing = "各馬のふだんの位置取り（先行か差しか）と、今年の先行馬の数。4角の位置は走ったあとに分かる数なので、そのまま予想には使えない。"
+
+[[rule]]
+id = "claude-trend2026-22-age_sex"
+claim = "3着内の数（年齢・性別ごと、人気からの見込みと比べて）：3歳 17頭中6頭（見込み3.4）・4歳 27頭中5頭（見込み5.0）・5歳 37頭中8頭（見込み7.6）・6歳以上 39頭中2頭（見込み5.1）・牝馬 31頭中7頭（見込み7.5）。どれも人気どおり。"
+confidence = "low"
+derived = true
+kind = "race_reference"
+effect = 0
+status = "needs_data"
+source_loc = "Claude集計：JRA公式の結果（2019〜2025年）と手元の全レース、debug/2026-11-04/graded-trends/trends.txt"
+when = { race_name = ["阪神C"], surface = "芝", distance_min = 1400, distance_max = 1400 }
+missing = "今年の出走馬の年齢・性別。年齢の差の多くは、その年齢の馬の人気にもう入っている。"
+
+[[rule]]
+id = "claude-trend2026-22-jockey_sire"
+claim = "3着内2回以上の騎手：C.ルメール 4回・松山 弘平 2回・藤岡 佑介 2回・C.デムーロ 2回・坂井 瑠星 2回。勝ち馬の父：ディープインパクト（2回）・Frankel・ロードカナロア・アイルハヴアナザー・ミッキーアイル・ドゥラメンテ。どちらも数えただけで、人気と比べていない。"
+confidence = "low"
+derived = true
+kind = "race_reference"
+effect = 0
+status = "needs_data"
+source_loc = "Claude集計：JRA公式の結果（2019〜2025年）と手元の全レース、debug/2026-11-04/graded-trends/trends.txt"
+when = { race_name = ["阪神C"], surface = "芝", distance_min = 1400, distance_max = 1400 }
+missing = "今年の騎手・父。7回では騎手や父の差は人気と分けられない。"
+
+[[rule]]
+id = "claude-trend2026-22-blood"
+claim = "父系ごとの3着内（人気からの見込み）：サンデー系 51走中10頭（見込み8.8）・キングマンボ系 26走中3頭（見込み3.8）・ミスタープロスペクター系 12走中1頭（見込み1.7）・ロベルト系 8走中0頭（見込み1.7）・ストームキャット系 6走中1頭（見込み1.0）・ノーザンダンサー系 5走中2頭（見込み1.3）。3着内2回以上の父：ディープインパクト 8走中3頭（見込み2.0）・Frankel 3走中3頭（見込み1.2）・ミッキーアイル 3走中2頭（見込み1.5）。母の父：キングカメハメハ 5走中2頭（見込み1.7）・Storm Cat 3走中2頭（見込み1.3）・Not For Sale 2走中2頭（見込み0.8）。7回では父・母の父ごとの走数が少なく、どれも偶然と区別できない。23レースをまとめると、人気のわりに多いのは母の父スペシャルウィーク（54走中19頭・見込み11.0）だけ。ただし20走以上の63組を見たうちの1つで、偶然でも1つ前後は出る数。（父が分かったのは120走中120走）"
+confidence = "low"
+derived = true
+kind = "race_reference"
+effect = 0
+status = "needs_data"
+source_loc = "Claude集計：JRA公式の結果（2019〜2025年）と手元の全レース、debug/2026-11-04/graded-trends/trends.txt"
+when = { race_name = ["阪神C"], surface = "芝", distance_min = 1400, distance_max = 1400 }
+missing = "今年の出走馬の父・母の父。父系の分類は scripts/sireline.py（父方をさかのぼって最初に当たった始祖）。"
+
+[[rule]]
+id = "claude-trend2026-22-weather"
+claim = "7回の馬場：良7回。手元の芝の全レースでは、重・不良（101R）の1番人気が人気のわりに0.81倍（偶然でこの差以上1%）・6番人気以下1.33倍（1%未満）・1〜4枠1.20倍（1%未満）＝芝の道悪は人気薄と内枠が来やすい。稍重は人気どおり。"
+confidence = "low"
+derived = true
+kind = "race_reference"
+effect = 0
+status = "needs_data"
+source_loc = "Claude集計：JRA公式の結果（2019〜2025年）と手元の全レース、debug/2026-11-04/graded-trends/trends.txt"
+when = { race_name = ["阪神C"], surface = "芝", distance_min = 1400, distance_max = 1400 }
+missing = "当日の馬場発表と天気。11〜12月の重賞は良が多く、このレースの道悪の回は少ない。"
+
+[[rule]]
+id = "claude-trend2026-23-favorite"
+claim = "有馬記念の1番人気は2019〜2025年の7回で3-0-0-4。3着内3回は人気からの見込み4.4回と比べて人気どおり。6番人気以下は75頭中6頭が3着内（見込み6.2頭）で人気どおり。"
+confidence = "low"
+derived = true
+kind = "race_reference"
+effect = 0
+status = "needs_data"
+source_loc = "Claude集計：JRA公式の結果（2019〜2025年）と手元の全レース、debug/2026-11-04/graded-trends/trends.txt"
+when = { race_name = ["有馬記念"], surface = "芝", distance_min = 2500, distance_max = 2500 }
+missing = "今年の単勝オッズ（1番人気の信頼度はオッズでほぼ決まる。2026-11-04 fav-md）。"
+
+[[rule]]
+id = "claude-trend2026-23-frame"
+claim = "有馬記念の3着内は1〜4枠11頭（人気からの見込み10.8頭）・5〜8枠10頭（10.2頭）で、人気どおり。同じコース（中山芝2500）の手元の全レース24Rでは、1〜4枠が人気のわりに0.96倍・5〜8枠1.04倍で、枠の差は見えない。ただしレース数は少ない。"
+confidence = "low"
+derived = true
+kind = "race_reference"
+effect = 0
+status = "needs_data"
+source_loc = "Claude集計：JRA公式の結果（2019〜2025年）と手元の全レース、debug/2026-11-04/graded-trends/trends.txt"
+when = { race_name = ["有馬記念"], surface = "芝", distance_min = 2500, distance_max = 2500 }
+missing = "今年の確定枠順・当日の馬場の内外の偏り。"
+
+[[rule]]
+id = "claude-trend2026-23-position"
+claim = "4角で前の1/3にいた馬の3着内は13頭（人気からの見込み10.6頭、1.23倍）、後ろの1/3は4頭（4.0頭、1.00倍）。どのレースでも前にいた馬は人気のわりに来る（手元の全レースで前1.24倍・後ろ0.50倍）ので、それと比べるとほかのレースとほぼ同じ形。同じコースの全レース18Rでは前1.38倍・後ろ0.66倍で、ほかのコースとほぼ同じ形。ただしレース数は少ない。上がり3Fが最速だった馬は5-2-0-3（手元の全レースでは3着内66%）。"
+confidence = "low"
+derived = true
+kind = "race_reference"
+effect = 0
+status = "needs_data"
+source_loc = "Claude集計：JRA公式の結果（2019〜2025年）と手元の全レース、debug/2026-11-04/graded-trends/trends.txt"
+when = { race_name = ["有馬記念"], surface = "芝", distance_min = 2500, distance_max = 2500 }
+missing = "各馬のふだんの位置取り（先行か差しか）と、今年の先行馬の数。4角の位置は走ったあとに分かる数なので、そのまま予想には使えない。"
+
+[[rule]]
+id = "claude-trend2026-23-age_sex"
+claim = "3着内の数（年齢・性別ごと、人気からの見込みと比べて）：3歳 20頭中8頭（見込み6.2）・4歳 32頭中7頭（見込み8.2）・5歳 35頭中5頭（見込み5.2）・6歳以上 23頭中1頭（見込み1.5）・牝馬 29頭中7頭（見込み6.1）。どれも人気どおり。"
+confidence = "low"
+derived = true
+kind = "race_reference"
+effect = 0
+status = "needs_data"
+source_loc = "Claude集計：JRA公式の結果（2019〜2025年）と手元の全レース、debug/2026-11-04/graded-trends/trends.txt"
+when = { race_name = ["有馬記念"], surface = "芝", distance_min = 2500, distance_max = 2500 }
+missing = "今年の出走馬の年齢・性別。年齢の差の多くは、その年齢の馬の人気にもう入っている。"
+
+[[rule]]
+id = "claude-trend2026-23-jockey_sire"
+claim = "3着内2回以上の騎手：C.ルメール 4回・C.デムーロ 3回・武 豊 2回・横山 武史 2回・戸崎 圭太 2回。勝ち馬の父：ハーツクライ（2回）・バゴ・エピファネイア・キタサンブラック・スワーヴリチャード・リオンディーズ。どちらも数えただけで、人気と比べていない。"
+confidence = "low"
+derived = true
+kind = "race_reference"
+effect = 0
+status = "needs_data"
+source_loc = "Claude集計：JRA公式の結果（2019〜2025年）と手元の全レース、debug/2026-11-04/graded-trends/trends.txt"
+when = { race_name = ["有馬記念"], surface = "芝", distance_min = 2500, distance_max = 2500 }
+missing = "今年の騎手・父。7回では騎手や父の差は人気と分けられない。"
+
+[[rule]]
+id = "claude-trend2026-23-blood"
+claim = "父系ごとの3着内（人気からの見込み）：サンデー系 61走中10頭（見込み10.9）・キングマンボ系 26走中4頭（見込み4.7）・ロベルト系 11走中5頭（見込み2.8）。3着内2回以上の父：ディープインパクト 18走中4頭（見込み3.9）・エピファネイア 8走中3頭（見込み2.2）・ハーツクライ 7走中2頭（見込み1.4）・ドゥラメンテ 5走中2頭（見込み1.3）・バゴ 3走中2頭（見込み1.5）。母の父：クロフネ 7走中2頭（見込み1.7）・ハーツクライ 5走中2頭（見込み1.4）・Congrats 2走中2頭（見込み1.0）。7回では父・母の父ごとの走数が少なく、どれも偶然と区別できない。23レースをまとめると、人気のわりに多いのは母の父スペシャルウィーク（54走中19頭・見込み11.0）だけ。ただし20走以上の63組を見たうちの1つで、偶然でも1つ前後は出る数。（父が分かったのは110走中110走）"
+confidence = "low"
+derived = true
+kind = "race_reference"
+effect = 0
+status = "needs_data"
+source_loc = "Claude集計：JRA公式の結果（2019〜2025年）と手元の全レース、debug/2026-11-04/graded-trends/trends.txt"
+when = { race_name = ["有馬記念"], surface = "芝", distance_min = 2500, distance_max = 2500 }
+missing = "今年の出走馬の父・母の父。父系の分類は scripts/sireline.py（父方をさかのぼって最初に当たった始祖）。"
+
+[[rule]]
+id = "claude-trend2026-23-weather"
+claim = "7回の馬場：良7回。手元の芝の全レースでは、重・不良（101R）の1番人気が人気のわりに0.81倍（偶然でこの差以上1%）・6番人気以下1.33倍（1%未満）・1〜4枠1.20倍（1%未満）＝芝の道悪は人気薄と内枠が来やすい。稍重は人気どおり。"
+confidence = "low"
+derived = true
+kind = "race_reference"
+effect = 0
+status = "needs_data"
+source_loc = "Claude集計：JRA公式の結果（2019〜2025年）と手元の全レース、debug/2026-11-04/graded-trends/trends.txt"
+when = { race_name = ["有馬記念"], surface = "芝", distance_min = 2500, distance_max = 2500 }
+missing = "当日の馬場発表と天気。11〜12月の重賞は良が多く、このレースの道悪の回は少ない。"

@@ -1,0 +1,33 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="color-scheme" content="light">
+<title>血統エンジン</title>
+<link rel="icon" href="/icon.svg">
+<link rel="stylesheet" href="/style.css">
+</head>
+<body>
+<header>
+  <img src="/icon.svg" alt="">
+  <h1>血統エンジン</h1>
+  <div class="sp">
+    <div class="daypick" role="group" aria-label="開催日">
+      <button class="btn nav" id="prevday" type="button" title="前の開催日" aria-label="前の開催日">‹</button>
+      <select id="date" aria-label="開催日"></select>
+      <button class="btn nav" id="nextday" type="button" title="次の開催日" aria-label="次の開催日">›</button>
+      <button class="btn" id="refresh-races" type="button" title="レース一覧と取得状況を更新">一覧を更新</button>
+      <input id="pickday" type="date" aria-label="カレンダーで日付を選ぶ" hidden>
+    </div>
+    <button class="btn" id="pnl" type="button" title="「買った」で記録した馬券の使った額・払戻・差し引き">収支</button>
+    <button class="btn" id="past" type="button" title="保存済みの結果がある過去の日の着順・払戻">過去の結果</button>
+    <button class="btn" id="score" title="発走前に保存した予想を、結果と照合した通算成績">答え合わせ</button>
+  </div>
+</header>
+<div class="venues" id="venues"></div>
+<div id="main"><p class="empty">上のレース番号を選ぶ</p></div>
+<p id="usnote" class="usnote" role="status" hidden></p>
+<script type="module" src="/app.js"></script>
+</body>
+</html>
