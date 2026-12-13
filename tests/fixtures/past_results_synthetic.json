@@ -1,0 +1,390 @@
+{
+  "days": [
+    {
+      "date": "2030-01-06",
+      "venues": [
+        {
+          "venue": "試験A"
+        },
+        {
+          "venue": "試験B"
+        }
+      ],
+      "n": 3
+    },
+    {
+      "date": "2030-01-05",
+      "venues": [
+        {
+          "venue": "試験A"
+        }
+      ],
+      "n": 1
+    }
+  ],
+  "results": {
+    "date": "2030-01-06",
+    "note": "架空のテストデータ",
+    "races": [
+      {
+        "venue": "試験A",
+        "R": 12,
+        "name": "架空一般戦",
+        "grade": "",
+        "course": "ダ1800m 右",
+        "baba": "良",
+        "n_field": 4,
+        "final": true,
+        "rows": [
+          {
+            "chakujun": "1",
+            "waku": "1",
+            "umaban": "1",
+            "name": "サンプル馬A",
+            "ninki": "1"
+          },
+          {
+            "chakujun": "2",
+            "waku": "2",
+            "umaban": "2",
+            "name": "サンプル馬B",
+            "ninki": "2"
+          },
+          {
+            "chakujun": "3",
+            "waku": "3",
+            "umaban": "3",
+            "name": "サンプル馬C",
+            "ninki": "3"
+          },
+          {
+            "chakujun": "4",
+            "waku": "4",
+            "umaban": "4",
+            "name": "サンプル馬D",
+            "ninki": "4"
+          }
+        ],
+        "corners": [
+          {
+            "corner": "4コーナー",
+            "order": "1,2,3,4"
+          }
+        ],
+        "payout": [],
+        "plans": [
+          {
+            "system": "本線",
+            "label": "架空",
+            "decided_at": "",
+            "marks": [
+              [
+                "◎",
+                1
+              ]
+            ],
+            "bets": [
+              {
+                "type": "馬連",
+                "umaban": [
+                  3,
+                  4
+                ],
+                "hit": false,
+                "yen": 0
+              },
+              {
+                "type": "馬単",
+                "umaban": [
+                  3,
+                  4
+                ],
+                "hit": false,
+                "yen": 0
+              }
+            ]
+          },
+          {
+            "system": "MD＋エンジン",
+            "label": "架空",
+            "decided_at": "",
+            "marks": [
+              [
+                "○",
+                1
+              ]
+            ],
+            "bets": [
+              {
+                "type": "馬連",
+                "umaban": [
+                  1,
+                  2
+                ],
+                "hit": true,
+                "yen": 1570
+              },
+              {
+                "type": "馬単",
+                "umaban": [
+                  1,
+                  2
+                ],
+                "hit": true,
+                "yen": 3140
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "venue": "試験B",
+        "R": 7,
+        "name": "架空一般戦",
+        "grade": "",
+        "course": "ダ1800m 右",
+        "baba": "良",
+        "n_field": 4,
+        "final": true,
+        "rows": [
+          {
+            "chakujun": "1",
+            "waku": "1",
+            "umaban": "1",
+            "name": "サンプル馬A",
+            "ninki": "1"
+          },
+          {
+            "chakujun": "2",
+            "waku": "2",
+            "umaban": "2",
+            "name": "サンプル馬B",
+            "ninki": "2"
+          },
+          {
+            "chakujun": "3",
+            "waku": "3",
+            "umaban": "3",
+            "name": "サンプル馬C",
+            "ninki": "3"
+          },
+          {
+            "chakujun": "4",
+            "waku": "4",
+            "umaban": "4",
+            "name": "サンプル馬D",
+            "ninki": "4"
+          }
+        ],
+        "corners": [
+          {
+            "corner": "4コーナー",
+            "order": "1,2,3,4"
+          }
+        ],
+        "payout": [],
+        "plans": [
+          {
+            "system": "本線",
+            "label": "架空",
+            "decided_at": "",
+            "marks": [
+              [
+                "◎",
+                1
+              ]
+            ],
+            "bets": [
+              {
+                "type": "馬連",
+                "umaban": [
+                  1,
+                  2
+                ],
+                "hit": true,
+                "yen": 410
+              },
+              {
+                "type": "馬単",
+                "umaban": [
+                  1,
+                  2
+                ],
+                "hit": true,
+                "yen": 820
+              }
+            ]
+          },
+          {
+            "system": "MD＋エンジン",
+            "label": "架空",
+            "decided_at": "",
+            "marks": [
+              [
+                "○",
+                1
+              ]
+            ],
+            "bets": [
+              {
+                "type": "馬連",
+                "umaban": [
+                  1,
+                  2
+                ],
+                "hit": true,
+                "yen": 210
+              },
+              {
+                "type": "馬単",
+                "umaban": [
+                  1,
+                  2
+                ],
+                "hit": true,
+                "yen": 420
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "venue": "試験B",
+        "R": 11,
+        "name": "架空重賞",
+        "grade": "GIII",
+        "course": "ダ1800m 右",
+        "baba": "良",
+        "n_field": 4,
+        "final": true,
+        "rows": [
+          {
+            "chakujun": "1",
+            "waku": "1",
+            "umaban": "1",
+            "name": "サンプル馬A",
+            "ninki": "1"
+          },
+          {
+            "chakujun": "2",
+            "waku": "2",
+            "umaban": "2",
+            "name": "サンプル馬B",
+            "ninki": "2"
+          },
+          {
+            "chakujun": "3",
+            "waku": "3",
+            "umaban": "3",
+            "name": "サンプル馬C",
+            "ninki": "3"
+          },
+          {
+            "chakujun": "4",
+            "waku": "4",
+            "umaban": "4",
+            "name": "サンプル馬D",
+            "ninki": "4"
+          }
+        ],
+        "corners": [
+          {
+            "corner": "4コーナー",
+            "order": "1,2,3,4"
+          }
+        ],
+        "payout": [
+          {
+            "kind": "馬連",
+            "result": [
+              1,
+              2
+            ],
+            "payout": [
+              "1,230円"
+            ],
+            "ninki": [
+              "5人気"
+            ]
+          },
+          {
+            "kind": "馬単",
+            "result": [
+              1,
+              2
+            ],
+            "payout": [
+              "2,460円"
+            ],
+            "ninki": [
+              "11人気"
+            ]
+          },
+          {
+            "kind": "複勝",
+            "result": [
+              1,
+              2,
+              3
+            ],
+            "payout": [
+              "130円",
+              "190円",
+              "230円"
+            ],
+            "ninki": [
+              "1人気",
+              "2人気",
+              "3人気"
+            ]
+          }
+        ],
+        "plans": [
+          {
+            "system": "本線",
+            "label": "架空",
+            "decided_at": "",
+            "marks": [
+              [
+                "◎",
+                1
+              ]
+            ],
+            "bets": []
+          },
+          {
+            "system": "MD＋エンジン",
+            "label": "架空",
+            "decided_at": "",
+            "marks": [
+              [
+                "○",
+                1
+              ]
+            ],
+            "bets": [
+              {
+                "type": "馬連",
+                "umaban": [
+                  3,
+                  4
+                ],
+                "hit": false,
+                "yen": 0
+              },
+              {
+                "type": "馬単",
+                "umaban": [
+                  3,
+                  4
+                ],
+                "hit": false,
+                "yen": 0
+              }
+            ]
+          }
+        ]
+      }
+    ]
+  }
+}
