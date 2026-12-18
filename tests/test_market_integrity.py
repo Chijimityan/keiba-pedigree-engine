@@ -12,6 +12,7 @@ from unittest.mock import patch
 ROOT=Path(__file__).resolve().parents[1]
 sys.path.insert(0,str(ROOT/'scripts'))
 import api
+import prediction
 import strategy_snapshot as s
 
 RID='202605040910'
@@ -29,6 +30,18 @@ def prices():
 
 
 class MarketIntegrity(unittest.TestCase):
+    def test_tied_win_prices_use_complete_provider_ranks(self):
+        hs, o = horses(), prices()
+        o["1"]["odds"] = o["2"]["odds"]
+        for i, n in enumerate((2, 1, 3, 4, 5, 6), 1):
+            o[str(i)]["ninki"] = n
+        picks, meta = prediction.forecast(hs, o, {"status": "middle"})
+        self.assertTrue(meta["top_tied"])
+        self.assertEqual(picks["k2"]["rank"], 1)
+        self.assertEqual(picks["k1"]["p_win"], picks["k2"]["p_win"])
+        o["6"]["ninki"] = 1
+        self.assertEqual(prediction.market_order(hs, o)[0]["umaban"], "1")
+
     def test_full_market_set_is_required_but_known_withdrawals_are_allowed(self):
         hs=horses();o=prices()
         self.assertIsNotNone(api._market_view(hs,o,{'status':'middle'}))

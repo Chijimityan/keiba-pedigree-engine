@@ -21,6 +21,17 @@ def states_known(horses):
                for h in horses)
 
 
+def market_order(runners, odds=None):
+    """単勝が同じ表示のときは配信人気順。全頭分の順位がない旧形式は従来の馬番順。"""
+    def quote(h):
+        return odds[h["umaban"]] if odds is not None else h
+    rank = {h["umaban"]: quote(h).get("ninki" if odds is not None else "win_ninki") for h in runners}
+    valid = (all(type(n) is int for n in rank.values())
+             and set(rank.values()) == set(range(1, len(runners) + 1)))
+    return sorted(runners, key=lambda h: (quote(h)["odds"],
+                                          rank[h["umaban"]] if valid else int(h["umaban"])))
+
+
 def forecast(horses, odds, odds_meta=None):
     """(key別予想, レース品質情報)。欠測馬を落として再正規化しない。"""
     meta = {"method": METHOD, "label": "市場基準", "ready": False,
@@ -53,7 +64,7 @@ def forecast(horses, odds, odds_meta=None):
         meta["reason"] = "有効な単勝オッズが揃っていません"
         return {}, meta
     total = math.fsum(1 / v for v in values)
-    ranked = sorted(entered, key=lambda h: (odds[h["umaban"]]["odds"], int(h["umaban"])))
+    ranked = market_order(entered, odds)
     tied = len(ranked) > 1 and odds[ranked[0]["umaban"]]["odds"] == odds[ranked[1]["umaban"]]["odds"]
     out = {}
     for i, h in enumerate(ranked):

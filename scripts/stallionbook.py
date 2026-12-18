@@ -28,7 +28,8 @@ def db():
     if _DB is None:
         _DB = {}
         for f in glob.glob(os.path.join(DIR, "*.json")):
-            d = json.load(open(f, encoding="utf-8"))
+            with open(f, encoding="utf-8") as source:
+                d = json.load(source)
             _DB[norm(d["name"])] = d
     return _DB
 
@@ -209,6 +210,7 @@ def look(sire, venue=None, surface=None, distance=None, baba=None, cls=None, nin
     if base is not None and tot_n < MIN_BASE_N:
         out["hits"].append("%s 距離別の合計 %d走（%d走未満なので資料の目安に使わない）" % (surface or "全体", tot_n, MIN_BASE_N))
         out["base_source"] = "too_few"
+        out["base_starts"] = tot_n
         base = None
     # 新種牡馬の右ページはダートが全距離一括の1行だけで、距離別に入れていない。その路面の距離別が
     # 無いときだけ、20走以上ある路面合計を産駒全体の3着内率に使う（距離・クラスの代わりにはしない）。
@@ -218,6 +220,7 @@ def look(sire, venue=None, surface=None, distance=None, baba=None, cls=None, nin
         if st and st.get("top3") is not None and (st.get("n") or 0) >= MIN_BASE_N:
             base = st["top3"]
             out["base_source"] = "surface_total"
+            out["base_starts"] = st["n"]
             out["hits"].append("%s全体 %d走 3着内%.1f%%（距離別の掲載なし）" % (surface, st["n"], st["top3"] * 100))
     out["base_top3"] = round(base, 4) if base is not None else None
     # 勝率の全体平均（クラス別は勝率しか印字がないので、比べる相手は勝率）

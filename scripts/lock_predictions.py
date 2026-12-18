@@ -20,7 +20,8 @@ def model_manifest():
     """後から別の配点・資料版と混ぜて集計しないための指紋。"""
     files = []
     for pattern in ('scripts/*.py', 'rules/*.toml', 'data/stallions/*.json',
-                    'data/stallion_profiles.json', 'data/sire_stats.json', 'data/models/*.json'):
+                    'data/stallion_profiles.json', 'data/sire_stats.json', 'data/md_joint.json',
+                    'data/popularity_top3.json', 'data/jockey_names.json', 'data/models/*.json'):
         files.extend(glob.glob(os.path.join(BASE, pattern)))
     hashes = {}
     for path in sorted(set(files)):
@@ -36,6 +37,24 @@ def post_datetime(date, post):
         return datetime.datetime.strptime(date + ' ' + post, '%Y%m%d %H:%M').replace(tzinfo=JST)
     except ValueError:
         return None
+
+
+def md_rows(analysis, completed):
+    """保存時も有効な比較結果だけを馬ID・key・馬番の3つで照合する。"""
+    result = analysis.get("md_forecast") or {}
+    if not result or (analysis.get("odds_meta") or {}).get("status") != "middle":
+        return {}
+    try:
+        if not datetime.datetime.fromisoformat(result["at"]) <= completed < datetime.datetime.fromisoformat(result["valid_until"]):
+            return {}
+        runners = {h["key"]:(h["horse_id"], h["umaban"]) for h in analysis["horses"] if prediction.active(h)}
+        entries = {x["key"]:x for x in result["entries"]}
+        if len(entries) != len(result["entries"]) or {k:(x["horse_id"], x["umaban"]) for k,x in entries.items()} != runners:
+            return {}
+        meta = {k:result[k] for k in ("version", "probability_version", "ticket", "at", "valid_until")}
+        return {k:dict(x, **meta) for k,x in entries.items()}
+    except (ValueError, KeyError, TypeError):
+        return {}
 
 
 def lock(date):
@@ -94,6 +113,7 @@ def lock(date):
         if completed >= deadline:
             skipped.append((meta.get("R"), meta.get("name"), post, "解析中に発走時刻を通過"))
             continue
+        md = md_rows(a, completed)
         locked.append({
             "race_id": rid, "kaisai": meta.get("kaisai"), "R": meta.get("R"),
             "race_name": a.get("race_name") or meta.get("name"), "post_time": post,
@@ -106,9 +126,12 @@ def lock(date):
             "context": a.get("context"),
             "horses": [{"key": h["key"], "horse_id": h["horse_id"], "umaban": h["umaban"], "name": h["name"],
                         "odds_at_lock": h.get("odds"),
+                        "win_ninki": h.get("win_ninki"),
                         "p_win_at_lock": h.get("p_model"),
                         "runner_status": h.get("runner_status", "entered"),
                         "reference_form": h.get("form_ai"),
+                        **({"md_forecast": md[h["key"]]} if h["key"] in md else {}),
+                        **({"md_effect": h["md_effect"]} if h.get("md_effect") else {}),
                         **({"md_distance_trial": h["md_distance_trial"]} if h.get("md_distance_trial") else {}),
                         "mark": (h.get("ai") or {}).get("mark", ""),
                         "pts": (h.get("ai") or {}).get("pts"),

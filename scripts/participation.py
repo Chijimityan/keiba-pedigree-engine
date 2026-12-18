@@ -20,6 +20,7 @@ v5（2026-11-10 夜）：ユーザー「回収率を１００にしたい」「�
 import math
 import datetime
 from itertools import permutations
+from prediction import market_order
 
 VERSION = "participation-research-v5"
 # 人気集中の型の過去の実績（2026-01-01〜11-01、条件に合う379R、確定オッズ・実際の払戻。debug/2026-11-09/roi100/final_numbers.txt）
@@ -114,7 +115,7 @@ def classify(analysis):
         out["reasons"].append("全出走馬の有効オッズが揃っていない")
     if out["reasons"]:
         return out
-    market = sorted(runners, key=lambda h: (h["odds"], int(h["umaban"])))
+    market = market_order(runners)
     data_rank = sorted((h for h in runners if eligible(h)),
                        key=lambda h: (-h["form_ai"]["pts"], int(h["umaban"])))
     favorite = market[0]

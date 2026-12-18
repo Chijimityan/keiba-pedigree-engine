@@ -521,7 +521,34 @@ def check_jra_distance_coverage(ctx):
           "ダート": [1000, 1150, 1200, 1300, 1400, 1600, 1700, 1800, 1900, 2000, 2100, 2400]}
     miss = []
     for f in sorted(glob.glob(os.path.join(BASE, "data", "stallions", "*.json"))):
-        d = json.load(open(f, encoding="utf-8"))
+        d = load(f)
+        if d.get("scoring_basis_type") == "verified_snapshot":
+            # ヘンリーバローズの芝2100～2400は0走。旧版の「芝21〜」には2600の1走が含まれる。
+            # 採点と同じ追補だけを使い、0走の帯と、表から消えた帯を区別する。
+            _, marker, snapshot = d.get("addenda_markdown", "").rpartition("## 追記：検算済み集計")
+            counts = {}
+            for row in ib.rows_of(ib.sec(snapshot, "距離別成績") if marker else ""):
+                if len(row) < 3:
+                    continue
+                surface = {"芝": "芝", "ダ": "ダート", "ダート": "ダート"}.get(row[0])
+                key = surface, ib.band(row[1])
+                cnt = ib.parse_counts(row[2])
+                if not cnt or key in counts:
+                    miss.append("%s 距離別の着度数不明・重複 %s" % (d["name"], key))
+                    continue
+                counts[key] = cnt[3]
+            expected = {(s, b) for s, bands in sb.CANON_BANDS.items() for b in bands}
+            active = [(x["surface"], x["band"], x["n"]) for x in d.get("distance", [])]
+            if set(counts) != expected or sorted(active) != sorted((s, b, n) for (s, b), n in counts.items() if n):
+                miss.append("%s 追補と採点表の距離帯・走数不一致" % d["name"])
+                continue
+            for s, ds in DS.items():
+                for dist in ds:
+                    band = next((b for b in sb.CANON_BANDS[s] if sb._band_match(b, dist)), None)
+                    picked = sb.pick_band(d["distance"], s, dist)
+                    if not band or (picked or {}).get("band") != (band if counts[s, band] else None):
+                        miss.append("%s %s%d" % (d["name"], s, dist))
+            continue
         for s, ds in DS.items():
             bands = [x for x in d.get("distance", []) if x["surface"] == s]
             if not bands:

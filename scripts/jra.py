@@ -192,17 +192,22 @@ def _int(s):
 
 def _payouts(unit):
     out = {}
-    area = unit[unit.find('class="refund_area'):]
-    for m in re.finditer(r'<li class="(\w+)">\s*<dl>\s*<dt>(.*?)</dt>(.*?)</dl>', area, re.S):
+    # 2026年12月以降は見出し・金額などに aria-hidden が付く。属性順に依存しない。
+    _, _, area = unit.partition('class="refund_area')
+    for m in re.finditer(r'<li\b[^>]*\bclass="(\w+)"[^>]*>(.*?)</li>', area, re.S):
         kind = BETS.get(m.group(1))
         if not kind:
             continue
         lines = []
-        for ln in re.finditer(r'<div class="num">(.*?)</div>\s*<div class="yen">(.*?)</div>\s*<div class="pop">(.*?)</div>',
-                              m.group(3), re.S):
-            num, yen = _text(ln.group(1)), _int(_text(ln.group(2)))
-            if num and yen is not None:
-                lines.append({"num": num, "yen": yen, "pop": _int(_text(ln.group(3)))})
+        for row in re.split(r'<div\b[^>]*\bclass="line"[^>]*>', m.group(2))[1:]:
+            cells = dict(re.findall(r'<div\b[^>]*\bclass="(num|yen|pop)"[^>]*>(.*?)</div>', row, re.S))
+            num = _text(cells.get("num"))
+            yen = _int(_text(cells.get("yen")))
+            if "num" in cells and "yen" in cells and not num and not _text(cells["yen"]):
+                continue  # 少頭数の枠連など、発売のない式別の空行
+            if not num or not yen:
+                raise ValueError("%sの払戻行を読み取れません" % kind)
+            lines.append({"num": num, "yen": yen, "pop": _int(_text(cells.get("pop")))})
         out[kind] = lines
     return out
 
@@ -221,7 +226,9 @@ def parse_day(text):
         ctext = _text(course.group(1)) if course else ""
         detail = re.search(r"（(.*?)）", ctext)
         detail = detail.group(1) if detail else ""
-        surface = "障害" if ("→" in detail or "障害" in _text(_cell_div(unit, "category"))) else \
+        # 阪神の平地芝3200mにも「芝・右 外→内」がある。矢印は芝→ダートのときだけ障害の根拠にする。
+        jump = "障害" in _text(_cell_div(unit, "category")) or re.sub(r"\s+", "", detail) == "芝→ダート"
+        surface = "障害" if jump else \
             "ダート" if detail.startswith("ダート") else "芝" if detail.startswith("芝") else ""
         baba = {k: _text(v) for k, v in re.findall(
             r'<li class="(weather|turf|durt)"><span class="inner"><span class="cap">[^<]*</span><span class="txt">(.*?)</span>', unit)}
@@ -281,14 +288,36 @@ def results(start, end):
         by_date.setdefault(parse_code(c)["date"], []).append(c)
     for date, cs in by_date.items():
         races = []
+        past = date.replace("-", "") < today()
+        path = OUT / ("%s.json" % date)
         try:
             for c in cs:
-                races += parse_day(day_page(c))
-        except Blocked as e:
+                meeting = parse_day(day_page(c))
+                if past:
+                    if not meeting or any(r["date"] != date or r["race_id"][4:6] != c[:2] for r in meeting):
+                        raise ValueError("%s の開催を確認できません" % c)
+                    for race in meeting:
+                        if not any(x["finish"] == 1 for x in race["runners"]):
+                            raise ValueError("%s の1着を確認できません" % race["race_id"])
+                        if not all(race["payout"].get(k) for k in ("単勝", "馬連", "馬単")):
+                            raise ValueError("%s の払戻が欠けています" % race["race_id"])
+                races += meeting
+            if past:
+                # 一部の場・レースが取得できなかった日に保存済み結果を失わない。
+                ids = {race["race_id"] for race in races}
+                if len(ids) != len(races):
+                    raise ValueError("%s のレースIDが重複しています" % date)
+                if path.exists():
+                    previous = json.loads(path.read_text(encoding="utf-8"))
+                    if not isinstance(previous, list) or any(
+                            not isinstance(r, dict) or r.get("race_id") not in ids for r in previous):
+                        raise ValueError("%s の保存済みレースが欠けています" % date)
+        except (Blocked, ValueError, OSError) as e:
             print(e)
             return False
-        if date.replace("-", "") < today():
-            (OUT / ("%s.json" % date)).write_text(json.dumps(races, ensure_ascii=False), encoding="utf-8")
+        if past:
+            from keibalab import atomic_write
+            atomic_write(path, json.dumps(races, ensure_ascii=False).encode("utf-8"))
         print("%s %d場 %dレース（障害%d）" % (date, len(cs), len(races), sum(r["surface"] == "障害" for r in races)))
     return True
 

@@ -166,7 +166,10 @@ function usLoad() {
 // 読めた中身を正にする：Mac の中身＋まだ届いていない変更。初めてのブラウザは1回だけ移す。控えをそろえ、残りを送る。
 function usAttach(serverItems) {
   const cur = S.view === "race" && S.data ? S.data.race_id : "";
-  const before = cur ? usCanon(usRead(mkKey(cur))) + "|" + usCanon(usRead(sheetKey(cur))) : "";
+  const raceState = () => [mkKey(cur), sheetKey(cur), boughtKey(cur)].map(k => usCanon(usRead(k))).join("|");
+  const before = cur ? raceState() : "";
+  const pnlState = () => usCanon(Object.fromEntries(Object.entries(US.items).filter(([k]) => k.startsWith("bought:"))));
+  const beforePnl = S.view === "pnl" && PN.data ? pnlState() : null;
   const server = {};
   for (const [k, v] of Object.entries(serverItems)) if (US_KEY.test(k)) { const c = usClean(k, v); if (c) server[k] = c; }
   usLoadPending();
@@ -176,9 +179,10 @@ function usAttach(serverItems) {
   US.items = items; US.on = true;
   usSyncDown();
   if (Object.keys(US.pending).length) usFlush(); else usNote(false);
-  // ほかの画面（iPhone など）で今のレースの印・金額が変わっていたら描き直す
-  if (cur && S.view === "race" && S.data?.race_id === cur &&
-      usCanon(usRead(mkKey(cur))) + "|" + usCanon(usRead(sheetKey(cur))) !== before) render();
+  // ほかの端末で印・金額・購入記録が変わっていたら描き直す。
+  if (cur && S.view === "race" && S.data?.race_id === cur && raceState() !== before) render();
+  if (beforePnl !== null && pnlState() !== beforePnl) showPnl();
+  else refreshBoughtSync();
 }
 
 // ブラウザごとに1回だけ：このブラウザに前からある印・シート金額のうち、Mac のファイルに無いキーだけを送る。
@@ -244,6 +248,7 @@ async function usFlush() {
     usNote(true);
   } finally {
     US.posting = false;
+    refreshBoughtSync();
   }
 }
 
@@ -341,7 +346,8 @@ function dayLabel(day, today) {
   const info = savedDays.get(day);
   return [day.slice(0, 4) === today.slice(0, 4) ? md : `${day.slice(0, 4)}/${md}`,
     day === today ? "今日" : "",
-    info ? `${info.venues.join("・")} ${info.n}R` : day >= today ? "未取得" : ""].filter(Boolean).join(" ");
+    // スマホは直下に場名の切り替えがあるので日付とレース数を優先する。
+    info ? (isNarrow() ? `${info.n}R` : `${info.venues.join("・")} ${info.n}R`) : day >= today ? "未取得" : ""].filter(Boolean).join(" ");
 }
 
 function renderDays(selected) {
@@ -473,6 +479,14 @@ async function refreshRaceList() {
 async function loadRaces() {
   const version = ++racesVersion;
   ++selectionVersion;
+  // 収支と答え合わせへの直リンクは、開催日の一覧がなくても開ける。
+  const direct = version===1 && typeof location!=="undefined" && new URLSearchParams(location.search).get("view");
+  if (direct === "score" || direct === "pnl") {
+    appVersionInit();
+    S.date = $("#date").value;
+    refreshDays();
+    return direct === "pnl" ? showPnl() : showScoreboard(false);
+  }
   // 印・シート金額を Mac のファイルから読み始める（最初の1回。印を読む select() はこれを待つ）
   if (!US.started) usLoad();
   appVersionInit();   // 画面のコードの版を覚える（最初の1回。開いただけでは通信しない決まりのため、ここで）
@@ -511,7 +525,9 @@ function raceDone(r, now = Date.now()) {
 function stickyVars() {
   const root = document.documentElement, hd = $("header"), vn = $("#venues");
   if (!root?.style?.setProperty) return;   // 画面テストの仮の窓
-  if (hd && Number.isFinite(hd.offsetHeight)) root.style.setProperty("--hh", `${hd.offsetHeight}px`);
+  // スマホの幅では見出しは貼り付けず（CSS）、レースのタブだけを上に貼る（2026-12-12）。そのとき --hh は 0
+  const hdSticky = !(typeof getComputedStyle === "function" && hd && getComputedStyle(hd).position !== "sticky");
+  if (hd && Number.isFinite(hd.offsetHeight)) root.style.setProperty("--hh", hdSticky ? `${hd.offsetHeight}px` : "0px");
   if (vn && Number.isFinite(vn.offsetHeight)) root.style.setProperty("--vh", `${vn.offsetHeight}px`);
 }
 function renderTabs() {
@@ -528,7 +544,20 @@ function renderTabsBody() {
     if (!byV.has(v)) byV.set(v, []);
     byV.get(v).push(r);
   }
-  for (const [v, list] of byV) {
+  // スマホの幅（2026-12-12）：場の切り替え（中山｜中京…）を左に置き、選んだ場のレースだけを1列に並べる。
+  // 選んでいる場は、場のボタンを押すまで今のレースの場。今のレースの番号は帯の真ん中へ寄せる。
+  const narrow = isNarrow();
+  let venues = [...byV];
+  if (narrow && venues.length) {
+    const vOf = (r) => r.kaisai.replace(/^\d+回|\d+日目/g, "");
+    const cur = S.races.find((r) => r.race_id === S.cur);
+    const shown = S.mVenue && byV.has(S.mVenue) ? S.mVenue : cur ? vOf(cur) : venues[0][0];
+    if (venues.length > 1) box.append(el("div", { class: "vseg", role: "group", "aria-label": "競馬場" },
+      venues.map(([v]) => el("button", { class: "vsb" + (v === shown ? " on" : ""), "aria-pressed": String(v === shown), text: v,
+        onclick: () => { S.mVenue = v; renderTabs(); } }))));
+    venues = venues.filter(([v]) => v === shown);
+  }
+  for (const [v, list] of venues) {
     box.append(el("div", { class: "venue" },
       el("div", { class: "vn", text: v }),
       el("div", { class: "rs" }, list.map((r) => {
@@ -542,6 +571,17 @@ function renderTabsBody() {
             done ? el("i", { class: "dn", text: r.grade ? " 済" : "済" }) : null) : null);
       }))));
   }
+  centerRaceTab(box);
+}
+// 画面の幅だけが変わったときにも、今のレースの番号を帯の中に戻す。
+function centerRaceTab(box) {
+  const curBtn = box?.querySelector?.('.rbtn[aria-current="true"]');
+  // スマホでは1場の中で、タブレットでは全場の帯で横に動く。
+  const strip = isNarrow() ? curBtn?.parentElement : box;
+  if (!curBtn?.getBoundingClientRect || !strip?.getBoundingClientRect || strip.scrollWidth <= strip.clientWidth) return;
+  const button = curBtn.getBoundingClientRect(), rail = strip.getBoundingClientRect();
+  if (strip !== box || button.left < rail.left || button.right > rail.right)
+    strip.scrollLeft += button.left - rail.left - (rail.width - button.width) / 2;
 }
 
 /* ---------------------------------------------------------------- 本体 */
@@ -550,8 +590,9 @@ async function select(id) {
   S.data = null; S.view = "race"; S.strategyNote = "";
   // 同じレースの「出馬表・オッズを更新」では組んだ形を残す（オッズが変わるので結果だけ消す）
   S.form = S.form?.race_id === id ? Object.assign(S.form, { result: null }) : null;
-  if (S.forecasts?.race_id !== id) S.forecasts = null;
-  S.cur = id; renderTabs();
+  // 同一レースを読み直す場合も、指定軸・除外の再確認前には転記しない。
+  S.forecasts = {loading:true};
+  S.cur = id; S.mVenue = null; renderTabs();   // タブの場は開いたレースの場に戻す（スマホ）
   const meta = S.races.find((x) => x.race_id === id) || {};
   $("#main").replaceChildren(el("p", { class: "empty" }, el("span", { class: "spin" }), " 読み込み中"));
   try {
@@ -627,12 +668,17 @@ function referencePanel(notes) {
 
 /* ---------------------------------------------------------------- 保存した手動予想（plans/） */
 async function loadForecasts(id, version) {
+  let f;
   try {
-    const f = await api(`/api/forecasts?race_id=${id}`);
-    if (version !== selectionVersion) return;
-    S.forecasts = f;
-    if (S.data?.race_id === id && S.view !== "score") render();
-  } catch { /* 手動予想が読めなくても出馬表は表示する */ }
+    f = await api(`/api/forecasts?race_id=${id}`);
+  } catch { /* 出馬表は表示し、指定を照合する転記だけを保留する */ }
+  if (version !== selectionVersion) return;
+  const ready = f?.race_id===id && !f.error && Array.isArray(f.forecasts) &&
+    f.forecasts.every(x=>Array.isArray(x?.marks) && x.marks.every(m=>m && (m.mark!=="消" || m.horse_id))) &&
+    (f.axis==null || (typeof f.axis==="object" && !Array.isArray(f.axis) &&
+      (f.axis.excluded==null || (Array.isArray(f.axis.excluded) && f.axis.excluded.every(h=>h?.horse_id)))));
+  S.forecasts = ready ? f : {failed:true};
+  if (S.data?.race_id === id && S.view !== "score") render();
 }
 
 function applyForecast(raceId, marks) {
@@ -667,7 +713,12 @@ function forecastPanel(f, d) {
     box.append(el("div", { class: "table-scroll" }, el("table", { class: "pp" }, thead(["印", "馬番", "馬名", "理由"], [1]), tb)));
     for (const n of x.changes || []) box.append(el("p", { class: "meta", text: "変更：" + n }));
     for (const n of x.notes || []) box.append(el("p", { class: "meta", text: n }));
-    if (x.tickets?.length) box.append(el("p", { class: "meta", text: `買い目の例：${x.tickets[0].type} ${x.tickets.length}点（金額は提案しない）` }));
+    if (x.tickets?.length) {
+      const counts = new Map();
+      for (const t of x.tickets) counts.set(t.type, (counts.get(t.type) || 0) + 1);
+      const summary = [...counts].map(([k,n]) => (x.primary_type ? (k === x.primary_type ? "本線 " : "比較用 ") : "") + k + " " + n + "点");
+      box.append(el("p", {class:"meta", text:"買い目の例　" + summary.join(" ／ ")}));
+    }
     const usable = x.marks.filter((m) => byId.has(m.horse_id));
     box.append(el("div", { class: "bar" },
       el("button", { class: "btn", disabled: usable.length ? null : "", text: "この予想の印を画面の印にする",
@@ -693,6 +744,730 @@ function markList(d, pick) {
     .sort((a, b) => MARK_RANK[pick(a)] - MARK_RANK[pick(b)] || Number(a.umaban || 99) - Number(b.umaban || 99))
     .map((h) => ({ mark: pick(h), umaban: h.umaban, name: h.name }));
 }
+// 再検討の理由は印と別に表示。枠順が決まる前でも馬ごとに読めるようにする。
+function engineReview(d) {
+  const horses = d.horses.filter(h => h.form_ai?.review && (!h.runner_status || h.runner_status === "entered"));
+  if (!horses.length) return null;
+  return el("aside", { class: "engine-review" },
+    el("div", {}, el("strong", { text: "要再検討" }), el("span", { text: "印・買い目に自動追加しません" })),
+    horses.map(h => {
+      const { market_rank, engine_rank, reasons } = h.form_ai.review;
+      const pop = market_rank == null ? "人気未確定" : `${market_rank}番人気`;
+      return el("div", {}, el("b", { text: `${h.umaban || "—"} ${h.name}` }),
+        el("span", { text: `${pop} ／ 血統評価${engine_rank}位` }),
+        el("span", { text: reasons.join(" ／ ") }));
+    }));
+}
+// ◎・○と券種は同じ。旧記録や不完全な順序では相手の入れ替えを出さない。
+function mdPartnerPick(d) {
+  const m=d.md_forecast, rows=m?.entries;
+  if (!d.g1_budget || !m?.ticket || m.course?.mode!=="pooled" || !Array.isArray(rows) || rows.length<4 ||
+      !m.common?.through || rows[2]?.fails?.length!==0) return null;
+  const ordered=rows.slice().sort((a,b)=>a?.partner_check?.rank-b?.partner_check?.rank);
+  if (ordered.some((e,i)=>{
+    const p=e?.partner_check;
+    return p?.version!=="g1-partners-20261216-v1" || p.ticket!==m.ticket ||
+      p.through!==m.common.through || p.rank!==i+1;
+  })) return null;
+  const alt=ordered[2];
+  if (ordered[0]!==rows[0] || ordered[1]!==rows[1] || alt===rows[2] ||
+      alt.partner_check.previous_g1_top3!==true || alt.fails?.length!==1 ||
+      rows.filter(e=>e!==alt).some((e,i)=>e!==(i<2 ? ordered[i] : ordered[i+1]))) return null;
+  return alt;
+}
+
+function mdTrialKey(d, alternate) {
+  const m=d.md_forecast;
+  return JSON.stringify([d.race_id,m.version,m.at,m.valid_until,m.ticket,alternate,
+    m.entries.map(e=>[e.key,e.horse_id,e.umaban,alternate ? e.partner_check.rank : e.rank])]);
+}
+
+// 2点と相手を広げる案で、本人の印・直近の保存予想・指定除外を同じ順に確認する。
+function mdExcluded(d, picks) {
+  const user=getMarks(d.race_id), saved=forecastMarks(d);
+  const excluded=S.forecasts?.race_id===d.race_id ? S.forecasts.axis?.excluded : null;
+  return picks.some(e=>user[e.horse_id]==="消" || saved.get(e.horse_id)==="消" ||
+    excluded?.some(h=>h.horse_id===e.horse_id));
+}
+
+// オッズが揃った発走前だけ。確率の表と、共通点を優先する重賞の検証用2点を分ける。
+function mdTrialShape(d, now = Date.now(), alternate = false) {
+  const m = d.md_forecast, f = S.forecasts?.race_id === d.race_id ? S.forecasts : null;
+  if (d.result || !d.g1_budget || !m?.ticket || d.odds_meta?.status !== "middle" ||
+      (S.forecasts && !f) || d.odds_meta.winError || ["error","mismatch"].includes(d.card_update?.status) ||
+      (KB.race===d.race_id && (KB.winError || KB.win?.status==="result")) ||
+      !Array.isArray(m.entries) || !Array.isArray(d.horses) ||
+      !(Date.parse(m.at) <= now && now < Date.parse(m.valid_until))) return null;
+  // 取消・除外も含むカード全体で照合し、評価に全出走馬が1回ずつあることを確認する。
+  const runners = new Map(), ids = new Set(), numbers = new Set();
+  for (const h of d.horses) {
+    if (typeof h?.key!=="string" || !h.key.trim() || runners.has(h.key) ||
+        typeof h.horse_id!=="string" || !h.horse_id.trim() || ids.has(h.horse_id) ||
+        typeof h.umaban!=="string" || !/^(?:[1-9]|1[0-8])$/.test(h.umaban) || numbers.has(h.umaban) ||
+        !["entered","cancelled","excluded"].includes(h.runner_status)) return null;
+    runners.set(h.key,h);
+    ids.add(h.horse_id);
+    numbers.add(h.umaban);
+  }
+  const seen = new Set();
+  for (const [i,e] of m.entries.entries()) {
+    const h=runners.get(e?.key);
+    if (!h || h.runner_status!=="entered" || seen.has(e.key) || e.rank!==i+1 ||
+        h.horse_id!==e.horse_id || h.umaban!==e.umaban) return null;
+    seen.add(e.key);
+  }
+  if (d.horses.some(h=>h.runner_status==="entered" && !seen.has(h.key))) return null;
+  const pick = m.entries.slice(0, 3), type = BET_CODE[m.ticket];
+  if (!["4","5","6"].includes(type) || pick.length !== 3) return null;
+  if (f?.axis?.axis?.horse_id && f.axis.axis.horse_id !== pick[0].horse_id) return null;
+  if (pick.some((e, i) => e.mark !== ["◎","○","▲"][i])) return null;
+  if (alternate) {
+    const alt=mdPartnerPick(d);
+    if (!alt) return null;
+    pick[2]=alt;
+  }
+  if (mdExcluded(d,pick)) return null;
+  return {type, mode:"nagashi", cols:[[pick[0].umaban], pick.slice(1).map(e=>e.umaban), []], axisPos:1, multi:false};
+}
+
+// 配分の試算。保存済みの印や2点の選択は書き換えない。再描画時は同じカードだけ選択幅を保つ。
+const mdSpreadWidths = new WeakMap();
+function mdSpreadPlan(d, width, now = Date.now()) {
+  const m=d.md_forecast, spec=m?.spread;
+  if (spec?.version!=="g1-spread-20261216-v1" || spec.budget!==20000 || d.g1_budget!==spec.budget ||
+      m.course?.mode!=="pooled" || !m.common?.through || ![4,5,6].includes(width)) return null;
+  const alt=mdPartnerPick(d), shape=mdTrialShape(d,now,!!alt);
+  if (!shape || width>=m.entries.length || spec.width!==Math.min(5,m.entries.length-1)) return null;
+  const ordered=m.entries.slice();
+  if (alt) {
+    ordered.splice(ordered.indexOf(alt),1);
+    ordered.splice(2,0,alt);
+  }
+  for (const w of new Set([spec.width,width])) {
+    const units=spec.options?.[w];
+    if (!Array.isArray(units) || units.length!==w ||
+        units.some((v,i)=>v!==(i<2 ? 70 : 60/(w-2)))) return null;
+  }
+  if (ordered.some((e,i)=>{
+    const p=e.partner_check, c=e.spread_check;
+    return p?.version!=="g1-partners-20261216-v1" || p.through!==m.common.through ||
+      p.rank!==i+1 || p.ticket!==m.ticket || c?.version!==spec.version || c.rank!==p.rank ||
+      c.width!==spec.width || c.ticket!==m.ticket || c.units!==(spec.options[spec.width][i-1] ?? 0);
+  })) return null;
+  const axis=ordered[0], rows=ordered.slice(1,width+1);
+  if (mdExcluded(d,rows.slice(2))) return null;
+  const units=spec.options[width], sheet={};
+  for (const [i,e] of rows.entries()) {
+    const pair=[axis.umaban,e.umaban];
+    if (m.ticket!=="馬単") pair.sort(byNum);
+    sheet[kbSheetId(shape.type,pair)]=units[i];
+  }
+  if (Object.keys(sheet).length!==width || betsYen(sheet)!==spec.budget) return null;
+  return {axis,alt,rows,units,sheet,key:JSON.stringify([mdTrialKey(d,true),width,sheet])};
+}
+
+// 同じ出馬表の組別オッズだけを使う。オッズを読むだけではシートに触れない。
+const mdSpreadQuotes = new WeakMap();
+function mdSpreadPrices(d, plan, r, now = Date.now()) {
+  const type=BET_CODE[d.md_forecast.ticket];
+  const field=Object.fromEntries(runnersOf(d).map(h=>[h.umaban,h.horse_id]));
+  const stamp=Date.parse(String(r?.official_datetime || "").replace(" ","T")+"+09:00");
+  if (r?.race_id!==d.race_id || r.type!==type || r.odds_status!=="middle" ||
+      ["error","mismatch"].includes(r.card_update?.status) ||
+      (d.card_update?.sha256 && r.card_sha256!==d.card_update.sha256) ||
+      r.single_odds_status!=="middle" || !Number.isFinite(stamp) || stamp>now || now-stamp>=KB_STALE ||
+      usCanon(field)!==usCanon(r.runner_map) || !Array.isArray(r.combos) ||
+      r.combos.length!==plan.rows.length) return null;
+  const prices=new Map();
+  for (const c of r.combos) {
+    if (!Array.isArray(c?.horses) || c.horses.length!==2) return null;
+    const id=kbSheetId(type,c.horses), low=c.odds, high=c.odds_high ?? low;
+    if (!Object.hasOwn(plan.sheet,id) || prices.has(id) || !Number.isFinite(low) || low<1 ||
+        !Number.isFinite(high) || high<low) return null;
+    prices.set(id,{low,high});
+  }
+  return {prices,stamp,at:r.official_datetime.slice(11,19)};
+}
+
+function mdSpreadQuoteIssue(d) {
+  const q=mdSpreadQuotes.get(d);
+  if (q?.loading) return "組別オッズを確認中です。";
+  if (q?.error || (q && Date.now()-q.stamp>=KB_STALE))
+    return "組別オッズを確認できません。出馬表とオッズを更新してください。";
+  return "";
+}
+
+function mdSpreadBlock(rid) {
+  if (!US.on) return "保存先に接続して投票内容を確認してください。";
+  if (getBought(rid)) return "購入記録があるため転記できません。";
+  if (Object.values(getSheet(rid)).some(v=>v!==0) || usRead(linesKey(rid))?.lines?.length)
+    return "投票内容があるため転記できません。今の内容は残ります。";
+  return "";
+}
+
+// 同じ単勝を使う4方式。一致した数を独立した支持や確率として扱わない。
+function mdAxisReview(d, byKey) {
+  const m=d.md_forecast, [head]=m.entries, ax=head.axis_check;
+  if (ax?.version!=="g1-review-20261216-v1" || ax.axis!==head.key || ax.ticket!==m.ticket ||
+      ![ax.axis,ax.favorite,ax.second,ax.trend,ax.sire].every(k=>byKey.has(k)) ||
+      ![ax.axis_price,ax.first_price,ax.second_price].every(p=>Number.isFinite(p) && p>=1)) return null;
+  const fav=m.entries.find(e=>e.key===ax.favorite);
+  if (!fav || fav.horse_id!==byKey.get(fav.key).horse_id || byKey.get(head.key).win_ninki!==ax.axis_pop ||
+      byKey.get(ax.favorite).win_ninki!==1 || byKey.get(ax.second).win_ninki!==2) return null;
+  const who=k=>byKey.get(k).umaban+" "+byKey.get(k).name;
+  const needed={馬単:"1着",馬連:"2着以内",ワイド:"3着以内"}[m.ticket];
+  const box=el("section",{class:"md-axis-review","aria-label":"軸の選定理由"},
+    el("div",{class:"md-axis-head"},el("b",{text:"軸　"+who(ax.axis)+"　"+ax.axis_pop+"番人気・"+ax.axis_price.toFixed(1)+"倍"}),
+      el("span",{text:m.ticket+"は軸が"+needed+"で的中の可能性"})));
+  const out=e=>e.fails.length ? e.fails.join("・") : "なし";
+  let why;
+  if (ax.reason==="same") why="単勝1番人気と軸が一致。";
+  else if (ax.reason==="rules") why="1番人気の"+who(ax.favorite)+"より、過去の勝ち馬の共通点を多く満たしています。";
+  else why="1番人気の"+who(ax.favorite)+"と共通点の数が同じで、単勝に父の成績を加味すると軸が上位です。";
+  const prices=ax.first_price.toFixed(1)+"倍 ／ "+ax.second_price.toFixed(1)+"倍";
+  box.append(el("p",{text:why+" 上位2頭の単勝は"+prices+"。"+(ax.close ? "2番人気のオッズは1番人気の1.5倍未満です。" : "")}));
+  if (ax.axis!==ax.favorite) box.append(el("p",{text:"外れた条件　軸「"+out(head)+"」 ／ 1番人気「"+out(fav)+"」"}));
+  const near={29:"3.0倍で馬連",30:"2.9倍で馬単",59:"6.0倍でワイド",60:"5.9倍で馬連"}[Math.round(ax.axis_price*10)];
+  if (near) box.append(el("p",{class:"md-boundary",text:"券種の境目　同じ軸なら単勝"+near+"に変わります。出馬表を更新して再確認してください。"}));
+  const detail=el("details",{},el("summary",{text:"資料を一つずつ外すと軸はどう変わる？"}));
+  const cell=(label,k)=>el("div",{},el("span",{text:label}),el("b",{text:who(k)}));
+  detail.append(el("div",{class:"md-axis-grid"},cell("単勝のみ",ax.favorite),cell("単勝＋レース傾向",ax.trend),
+    cell("単勝＋父・コース",ax.sire),cell("両資料を使用",ax.axis)),
+    el("p",{text:"4通りとも同じ単勝が基準です。一致数は信頼度を示しません。"}));
+  box.append(detail);
+  const check=head.signal_check;
+  if (check?.version==="g1-signal-20261216-v1" && check.head===head.key && check.rules) {
+    const rules=Object.entries(check.rules), flow=check.flow;
+    const known=k=>byKey.has(k) && m.entries.some(e=>e.key===k && e.horse_id===byKey.get(k).horse_id);
+    if (!rules.every(([,v])=>known(v?.without))) return box;
+    const tests=el("details",{},el("summary",{text:"傾向の各条件と展開で軸が替わるか"}));
+    const moved=rules.filter(([,v])=>v.without!==head.key);
+    tests.append(el("p",{text:rules.length ? "馬ごとに差がある"+rules.length+"条件を一つずつ外すと、"+moved.length+"条件で軸が替わります。" : "全馬の判定が同じため、条件を外しても軸は替わりません。"}));
+    for (const [name,v] of moved) tests.append(el("p",{text:"「"+name+"」を外すと　"+who(v.without)}));
+    if (flow && [flow.base,flow.pace,flow.simple].every(known) && Number.isInteger(flow.leads)) {
+      tests.append(el("div",{class:"md-axis-grid"},cell("現行",head.key),cell("コース・頭数でペース想定",flow.base),
+        cell("脚質も含めてペース想定",flow.pace),cell("逃げ候補"+flow.leads+"頭で判定",flow.simple)),
+        el("p",{text:"共通点の数が同じ馬の間で比較。簡易案は逃げ候補が1頭以下なら前、2頭以上なら後ろを重視します。"}));
+    } else tests.append(el("p",{text:"展開を比べるためのデータが揃っていません。"}));
+    tests.append(el("p",{text:"検証用の候補です。印・買い目には反映しません。"}));
+    box.append(tests);
+  }
+  return box;
+}
+
+// 比較だけを保存する。通常の5点の金額、オッズ照会、シートへの転記とは切り離す。
+function mdPairNote(m, plan, who) {
+  const trial=plan.axis.spread_check?.pair_trial;
+  if (trial?.version!=="g1-review-20261216-v1" || trial.ticket!==m.ticket ||
+      trial.pair_ticket!=="馬連" || trial.pair_units!==40 || plan.rows.length!==5 ||
+      JSON.stringify(trial.units)!=="[50,50,20,20,20]" ||
+      JSON.stringify(trial.keys)!==JSON.stringify([plan.axis,...plan.rows].map(e=>e.key))) return null;
+  const a=plan.rows[0], b=plan.rows[1];
+  return el("details",{class:"md-pair-note"},el("summary",{text:"軸が崩れた場合の比較案（検証のみ）"}),
+    el("p",{text:"馬連　"+who(a)+" － "+who(b)+" に4,000円。本線の2点を各5,000円に減らし、押さえ3点は各2,000円のまま。計6点で2万円です。"}),
+    el("p",{text:"この馬連だけの的中なら5.0倍で収支ゼロ。本線の的中時は払戻が減ります。発走前に保存すると答え合わせで比較できます。この案はシートには入りません。"}));
+}
+
+// 2頭から別々に流す比較用の保存案。シートへの転記や追加購入はしない。
+function mdDualPanel(d, byKey) {
+  const plan=mdSpreadPlan(d,5), m=d.md_forecast;
+  const check=plan?.axis.spread_check?.dual_trial;
+  if (check?.version!=="g1-dual-20261217-v1" || check.budget!==20000) return null;
+  const {axis,rows}=plan, b=rows[0];
+  const expected=[
+    ...rows.map((e,i)=>[m.ticket,axis.key,e.key,[40,40,20,20,20][i]]),
+    ...rows.slice(1).map((e,i)=>["馬連",b.key,e.key,i===0?30:10])
+  ];
+  if (JSON.stringify(check.pairs)!==JSON.stringify(expected)) return null;
+  const who=e=>e.umaban+" "+byKey.get(e.key).name;
+  const panel=el("details",{class:"md-spread"},
+    el("summary",{text:"検証用　2頭から別々に流す　9点・計20,000円"}),
+    el("p",{text:"どちらかが着外でも、もう一方と相手の組が残ります。上の5点と比べる別案です。投票シートには入りません。"}));
+  const arrow=m.ticket==="馬単"?" → ":" － ";
+  const line=(...xs)=>el("div",{class:"md-spread-row"},xs.map(text=>el("span",{text})));
+  for (const [i,[kind,k,j,u]] of check.pairs.entries()) {
+    if (i===0 || i===5) {
+      panel.append(el("b",{text:i===0 ? "第1軸　"+who(axis)+"　"+kind+" 14,000円" :
+        "第2軸　"+who(b)+"　馬連 6,000円"}),line("組","相手","金額","必要倍率"));
+    }
+    const h=byKey.get(j);
+    panel.append(line(byKey.get(k).umaban+(i<5?arrow:" － "),who(h),yen(u*100),
+      (Math.ceil(check.budget/(u*10))/10).toFixed(1)+"倍"));
+  }
+  panel.append(el("p",{text:"必要倍率は、その組だけで2万円を回収できる目安です。軸同士は第1軸側だけに含みます。"}));
+  const c=check.second, last=rows[4], alt=m.entries.find(e=>e.key===c?.pick);
+  const picked=[axis,...rows];
+  if (c?.source==="g1-second-20261217-v1" && alt && !picked.slice(0,5).includes(alt) &&
+      !mdExcluded(d,[alt]) && Array.isArray(c.misses?.[last.key]) && Array.isArray(c.misses?.[alt.key]) &&
+      Object.keys(c.used||{}).length && Object.values(c.used).every(v=>Array.isArray(v) && v.length===2)) {
+    const same=alt===last;
+    if (!same) picked.push(alt);
+    panel.append(el("b",{text:"相手5頭目を過去の2着馬と照合"}),
+      el("p",{text:same ? who(last)+" のままです。" :
+        "第1軸の最後の2,000円だけ、"+who(last)+" から "+who(alt)+" に替えた場合も比較します。第2軸の4点はそのままです。"}),
+      el("p",{text:"未達条件が少ない順。同数なら単勝と父・コース成績で比較します。"}));
+    for (const e of same?[last]:[last,alt]) {
+      panel.append(el("p",{text:who(e)+"　未達 "+(c.misses[e.key].join("・")||"なし")}));
+    }
+    panel.append(el("p",{text:"2着馬の該当数　"+Object.entries(c.used).map(([n,v])=>n+" "+v.join("/")).join(" ／ ")}));
+  } else {
+    panel.append(el("p",{text:"相手5頭目の比較は保留です。"}));
+  }
+  const opposition=opponentPicks(d,picked,"両軸と相手候補の対戦実績");
+  if (opposition) panel.append(opposition);
+  return panel;
+}
+
+function mdSpreadPanel(d, byKey) {
+  const m=d.md_forecast, spec=m.spread;
+  const title=el("div",{class:"md-spread-title"},el("b",{text:"相手を広げる　計"+yen(spec.budget)}));
+  const tabs=el("div",{role:"group","aria-label":"相手の頭数"});
+  const body=el("div",{"aria-live":"polite"});
+  const panel=el("section",{class:"md-spread"},title,body);
+  const choices=[4,5,6].filter(w=>w<m.entries.length && spec.options?.[w]);
+  const buttons=choices.map(w=>el("button",{class:"btn",type:"button",text:w+"頭",onclick:()=>{
+    mdSpreadWidths.set(d,w);
+    show(w);
+  }}));
+  tabs.append(...buttons);
+  title.append(tabs);
+  function show(w) {
+    buttons.forEach((b,i)=>b.setAttribute("aria-pressed",String(choices[i]===w)));
+    const plan=mdSpreadPlan(d,w);
+    if (!plan) {
+      body.replaceChildren(el("p",{text:S.forecasts?.loading ? "指定の軸・消しを読み込んでいます。" :
+        S.forecasts?.failed ? "指定の軸・消しを取得できません。出馬表を更新してください。" :
+        "この頭数では保留。指定の軸・消しと出馬表、オッズの時刻を確認してください。"}));
+      return;
+    }
+    const {axis,alt,rows,units,key}=plan;
+    const who=e=>e.umaban+" "+byKey.get(e.key).name;
+    const first=m.ticket==="馬単" ? "1着固定" : "軸";
+    const market=mdSpreadQuotes.get(d);
+    const issue=()=>mdSpreadQuoteIssue(d) || mdSpreadBlock(d.race_id);
+    const note=el("span",{class:"meta",role:"status",text:issue()});
+    const read=el("button",{class:"btn",text:market?.prices ? "オッズを読み直す" : "オッズで収支を確認",onclick:async()=>{
+      if (S.data!==d || S.view!=="race" || mdSpreadWidths.get(d)!==w || mdSpreadQuotes.get(d)?.loading) return;
+      const largest=mdSpreadPlan(d,choices.at(-1)) || mdSpreadPlan(d,w);
+      if (!largest || mdSpreadPlan(d,w)?.key!==key) { show(w); return; }
+      const req={type:BET_CODE[m.ticket],mode:"form",cols:[[axis.umaban],largest.rows.map(e=>e.umaban)]};
+      const pending={loading:true};
+      mdSpreadQuotes.set(d,pending);
+      show(w);
+      let quotes=null;
+      try {
+        const reply=await kbApi(kbReqUrl(d.race_id,req)+"&fresh=1");
+        if (mdSpreadPlan(d,largest.rows.length)?.key===largest.key) quotes=mdSpreadPrices(d,largest,reply);
+      } catch { /* 次の再読込まで暫定値を使わない */ }
+      if (mdSpreadQuotes.get(d)!==pending) return;
+      mdSpreadQuotes.set(d,quotes || {error:true});
+      if (S.data===d && S.view==="race") {
+        if (panel.isConnected===false) kbRender();
+        else show(mdSpreadWidths.get(d));
+      }
+    }});
+    read.disabled=!!market?.loading;
+    const put=el("button",{class:"btn on",text:"空の投票シートに入れる",onclick:()=>{
+      if (S.data!==d || S.view!=="race" || mdSpreadWidths.get(d)!==w) return;
+      const current=mdSpreadPlan(d,w);
+      const stop=issue();
+      if (stop || current?.key!==key) {
+        note.textContent=stop || "予想の期限または内容が変わりました。出馬表を更新してください。";
+        put.disabled=true;
+        return;
+      }
+      const lines=kbLinesFromSheet(current.sheet).map(l=>({...l,o:"GⅠ 相手"+w+"頭（比較用）"}));
+      if (usCanon(kbSheetOf(lines))!==usCanon(current.sheet) || !kbSave(d,lines,{})) {
+        note.textContent="転記できませんでした。投票内容を確認してください。";
+        return;
+      }
+      if (S.form?.race_id!==d.race_id) S.form=newForm(d);
+      if (isNarrow()) S.mTab="buy";
+      render();
+      kbJump(".kb-cart");
+    }});
+    put.disabled=!!note.textContent;
+    const row=(...xs)=>el("div",{class:"md-spread-row"},xs.map(text=>el("span",{text})));
+    const ids=Object.keys(plan.sheet);
+    const quoted=!mdSpreadQuoteIssue(d) && ids.every(id=>market?.prices?.has(id));
+    const routes=rows.map((e,i)=>{
+      const item=row(i<2?"本線":"押さえ",who(e),yen(units[i]*100),
+        (Math.ceil(spec.budget/(units[i]*10))/10).toFixed(1)+"倍");
+      if (quoted) {
+        const {low,high}=market.prices.get(ids[i]);
+        const net=odds=>Math.round(odds*units[i]*100)-spec.budget;
+        const range=fn=>fn(low)+(high>low ? "〜"+fn(high) : "");
+        item.append(el("small",{class:net(low)<0?"md-short":"",text:range(v=>v.toFixed(1))+"倍　単独的中 "+range(v=>signedYen(net(v)))}));
+      }
+      return item;
+    });
+    body.replaceChildren(
+      el("b",{text:m.ticket+" "+w+"点　"+first+" "+who(axis)}),
+      el("p",{text:"本線2頭に14,000円、押さえに6,000円。"+(alt?"前走GⅠ上位の"+who(alt)+"を本線に繰り上げ、▲は押さえ。":"")}),
+      row("区分","相手","金額","必要倍率"),
+      ...routes,
+      el("p",{text:"必要倍率は1点だけの的中で合計2万円を回収できる目安です。"+
+        (quoted ? market.at+"時点のオッズで、各組の払戻から全点の2万円を引いています。オッズは変動します。" : "")}),
+      el("div",{class:"md-live-action"},read,put,note),
+      el("p",{text:"転記のみで購入はしません。答え合わせでは相手"+spec.width+"頭の配分を固定して2点と比較します。"}));
+    const opposition=opponentPicks(d,[axis,...rows],"軸と相手"+w+"頭の対戦実績");
+    if (opposition) body.append(opposition);
+    const comparison=mdPairNote(m,plan,who);
+    if (comparison) body.append(comparison);
+  }
+  const width=mdSpreadWidths.get(d) ?? spec.width;
+  mdSpreadWidths.set(d,width);
+  show(width);
+  return panel;
+}
+
+function mergedRuleNote(merged) {
+  const rows = Object.entries(merged || {});
+  if (!rows.length) return null;
+  const labels = rows.map(([first, others]) => first + "に" +
+    Object.entries(others).map(([key,[n,t]])=>key+" "+n+"/"+t).join("・")+"を統合");
+  return el("p",{text:"重複を除き、同じ項目は1回だけ数えます。"+labels.join(" ／ ")});
+}
+
+function flowPreview(d) {
+  const f = d.race_flow, entries = f?.entries;
+  if (d.result || d.odds_meta?.status==="result" || !entries?.length) return null;
+  const horses = runnersOf(d), byKey = new Map(horses.map(h=>[h.key,h]));
+  if (entries.length !== horses.length || new Set(entries.map(e=>e.key)).size !== entries.length ||
+      entries.some(e=>byKey.get(e.key)?.horse_id!==e.horse_id)) return null;
+  const who = e => byKey.get(e.key).umaban+" "+byKey.get(e.key).name;
+  const lead = entries.filter(e=>e.style==="逃げ候補");
+  const nameList = list => list.map(who).join("、");
+  const box = el("section", {class:"race-flow","aria-label":"展開と脚質"},
+    el("div",{class:"flow-line"},el("b",{text:"展開と脚質"}),
+      el("span",{class:"meta",text:"通過順あり "+f.known+"/"+f.total+"頭　うち1走だけ "+f.one_run+"頭"})));
+  const line = (label, info) => el("div",{class:"flow-fact"},el("b",{text:label}),el("span",{text:info}));
+  if (f.base && f.pace) {
+    const labels = [["S","スロー"],["M","ミドル"],["H","ハイ"]];
+    const row = (title,ps) => {
+      const exact=labels.map(([k])=>ps[k]*100), frac=exact.map(Math.floor);
+      const order=[0,1,2].sort((a,b)=>(exact[b]-frac[b])-(exact[a]-frac[a]));
+      const left=100-frac.reduce((a,b)=>a+b,0);
+      for(let i=0;i<left;i++) frac[order[i]]++;
+      return el("tr",{},el("th",{scope:"row",text:title}),frac.map(n=>
+        el("td",{class:n===Math.max(...frac)?"flow-high":"",text:n+"%"})));
+    };
+    box.append(el("table",{class:"flow-pace","aria-label":"想定ペースの比率"},
+      el("thead",{},el("tr",{},el("th",{scope:"col",text:"想定ペース"}),
+        labels.map(([,name])=>el("th",{scope:"col",text:name})))),
+      el("tbody",{},row("コース・頭数",f.base),row("脚質込みの試算",f.pace))));
+  } else {
+    box.append(el("p",{class:"meta",text:"ペースは保留　"+(f.reason || "資料不足")}));
+  }
+  if (!f.known) return box;
+  box.append(line("逃げ候補",lead.length ? nameList(lead) : "該当なし"));
+  const missing=f.total-f.known;
+  const contest=lead.length>1 ? "先頭を争う可能性があります。" :
+    lead.length===1 ? "他馬が控えれば単騎で運べる可能性があります。" : "先頭を取る馬は絞れません。";
+  box.append(el("p",{class:"meta",text:"逃げ候補と先行で"+f.front_count+"頭。"+contest+
+    (missing ? "通過順不明の"+missing+"頭は判定外です。" : "")+" 印・買い目への加点なし。"}));
+  const detail=el("details",{},el("summary",{text:"隊列の見込みと各馬の通過順"}));
+  const stay=entries.filter(e=>["逃げ候補","先行"].includes(e.style) && e.held>=2);
+  const close=entries.filter(e=>["中団","後方"].includes(e.style) && e.gain>=2);
+  detail.append(line("前が残る場合",stay.length ? nameList(stay) : "該当なし"),
+    line("前が競る場合",close.length ? nameList(close) : "該当なし"),
+    el("p",{class:"meta",text:"前残りは逃げ・先行で4角前方3分の1から3着内、競る場合は中団・後方で4角から2つ以上順位を上げた実績が、それぞれ2走以上ある馬。"}));
+  for (const group of ["逃げ候補","先行","中団","後方","不明"]) {
+    const members=entries.filter(e=>e.style===group);
+    if (!members.length) continue;
+    const section=el("div",{class:"flow-group"},el("b",{text:group+"　"+members.length+"頭"}));
+    for (const e of members) {
+      const hints=[];
+      if (e.runs.length===1) hints.push("1走のみ");
+      if (e.variable) hints.push("位置に幅あり");
+      if (e.runs.length && !e.nearby) hints.push("距離差が全走400m超");
+      const heading=el("div",{class:"flow-line"},el("b",{text:who(e)}),
+        el("span",{class:"meta",text:hints.join(" ／ ")}));
+      const runText=e.runs.map(r=>r.place+r.distance+"m "+(r.pace||"—")+"　"+r.first+"→"+r.last+"→"+r.finish+"着（"+r.size+"頭）");
+      section.append(el("div",{class:"flow-entry"},heading,el("div",{class:"flow-runs"},
+        runText.length ? runText.map(text=>el("span",{text})) : el("span",{text:"条件に合う通過順なし"}))));
+    }
+    detail.append(section);
+  }
+  detail.append(el("p",{class:"meta",text:"新しい順に、最初の通過順位 → 4角 → 着順。過去の流れはSがスロー、Mがミドル、Hがハイ。保存結果を照合できない場合は — と表示。JRAの直近5走から同じ芝・ダートの完走を最大3走使用。半数以上で最初に先頭なら逃げ候補、それ以外は頭数に対する位置の中央値で前・中・後に分類。"}),
+    el("p",{class:"meta",text:"コース・頭数は競馬場、芝・ダート、距離、頭数から推定。脚質込みでは各馬の先頭率と前方率も使用。脚質を加える効果は検証中です。"}));
+  box.append(detail);
+  return box;
+}
+
+// 過去の勝ち馬条件を、同じ重賞で翌年以降も比較できた回だけで見直す。
+function mdFilterPanel(view, entries, byKey) {
+  if (view?.version!=="grade-filter-20261216-v1" || !Array.isArray(view.keep)) return null;
+  const labels={candidate:"確認候補",few:"比較3回未満",below:"単勝基準以下",fragile:"1回の影響大",
+    market:"人気の基準",constant:"全馬で同じ"};
+  const rows=Object.entries(view.rules||{});
+  if (!rows.length || rows.some(([,s])=>!labels[s?.status] || !Number.isFinite(s.expected))) return null;
+  const top=view.keep.length ? view.keep.join(" ／ ") : "該当なし";
+  const details=el("details",{class:"md-filter"},el("summary",{text:"この重賞での確認候補　"+top}));
+  details.append(el("p",{text:"当時までの条件をその後の同じ競馬場・距離・芝ダートで確認。3回以上比較でき、どの1回を外しても単勝からの見込みを上回る条件を表示します。効果は検証中です。"}));
+  for (const [name,s] of rows.sort(([,a],[,b])=>Number(b.status==="candidate")-Number(a.status==="candidate"))) {
+    const n=s.n ? s.n+"回で該当馬が"+s.wins+"勝 ／ 見込み"+s.expected.toFixed(2)+"勝" : "比較できた回なし";
+    details.append(el("div",{class:"md-filter-line"},el("b",{text:name}),el("span",{text:labels[s.status]}),
+      el("small",{text:n+(Number.isInteger(s.matched) ? "　今回"+s.matched+"頭該当":"")})));
+  }
+  const trial=entries?.[0]?.filter_check;
+  if (trial?.version===view.version && trial.event===view.event && trial.through===view.through &&
+      trial.head===entries[0].key && view.keep.length && JSON.stringify(view.keep)===JSON.stringify(trial.keep) &&
+      byKey?.get(trial.pick)?.horse_id===trial.horse_id && entries.some(e=>e.key===trial.pick && e.horse_id===trial.horse_id)) {
+    const h=byKey.get(trial.pick);
+    details.append(el("p",{text:"候補だけで選んだ軸　"+[h.umaban,h.name].filter(Boolean).join(" ")+
+      (trial.head===trial.pick ? "（現行と一致）":"（現行と異なります）")+"。検証用で、印・買い目は変えません。"}));
+  }
+  return details;
+}
+
+// 先着相手の「その後」を出走前までで確認。分母には後続の完走を確認できた相手だけを含める。
+function opponentBrief(h) {
+  const r=h?.opponent_review;
+  if (!r?.matched) return r?.reason || "対戦データ未確認";
+  const prefix=r.matched<r.runs ? r.matched+"/"+r.runs+"走照合　" : "";
+  if (!r.beaten) return prefix+"照合した近走に先着相手なし";
+  if (!r.followed) return prefix+"先着"+r.beaten+"頭、その後の完走未確認";
+  return prefix+"先着"+r.beaten+"頭中、その後を確認"+r.followed+"頭 ／ 勝利"+r.winners+"・3着内"+r.top3+"・重賞3着内"+r.graded_top3+"頭";
+}
+
+function opponentDetail(h) {
+  const r=h.opponent_review;
+  if (!r) return null;
+  const box=el("details",{class:"knowledge"},el("summary",{text:"先着相手のその後　"+opponentBrief(h)}));
+  if (r.matched) box.append(el("p",{class:"meta",text:"対象"+r.runs+"走のうち"+r.matched+"走を照合。複数回先着した相手は直近の対戦から確認。"+(r.reason||"")}));
+  for (const x of r.examples||[]) {
+    box.append(el("div",{class:"opponent-history"},el("b",{text:x.name}),
+      el("span",{text:x.date+" "+x.race_name+" "+x.finish+"着"+(Number.isInteger(x.own_finish) ? "（"+h.name+" "+x.own_finish+"着）" : "")}),
+      el("span",{text:"その後　"+x.later_date+" "+x.later_name+" "+(x.later_grade||"")+" "+x.later_finish+"着"})));
+  }
+  if (r.beaten>r.followed) box.append(el("p",{class:"meta",text:(r.beaten-r.followed)+"頭はその後の完走未確認。未確認を敗戦として数えません。"}));
+  return box;
+}
+
+function opponentPanel(d) {
+  const s=d.opponent_summary;
+  if (s?.version!=="opponents-20261216-v1" || d.result) return null;
+  const panel=el("details",{class:"md-live opponent-panel"},
+    el("summary",{text:"先着した相手のその後　"+s.checked+"／"+s.total+"頭の近走を照合"}));
+  panel.append(el("p",{class:"meta",text:(s.reason ? s.reason+"。":"")+
+    "中央近5走のうち新潟を除く平地で照合。今回出走しない相手も対象。"+(s.through ? s.through+"までの保存結果を使用。":"")+
+    "成績は相手の実頭数です。勝利・重賞3着内は3着内に含みます。詳細は馬名を開いて確認できます。"}));
+  for (const h of d.horses) {
+    if (!h.opponent_review || ["cancelled","excluded"].includes(h.runner_status)) continue;
+    panel.append(el("div",{class:"opponent-line"},el("b",{text:[h.umaban,h.name].filter(Boolean).join(" ")}),
+      el("span",{text:opponentBrief(h)})));
+  }
+  return panel;
+}
+
+// 代替▲や相手頭数を変えたときは、現在の組み合わせに含まれる馬だけを照合。
+function opponentPicks(d, picks, label) {
+  if (d.opponent_summary?.version!=="opponents-20261216-v1" || d.result) return null;
+  const horses=new Map(d.horses.map(h=>[h.key,h]));
+  if (horses.size!==d.horses.length || !picks.every(e=>e.horse_id && horses.get(e.key)?.horse_id===e.horse_id)) return null;
+  const box=el("details",{class:"opponent-picks"},el("summary",{text:label}));
+  for (const key of new Set(picks.map(e=>e.key))) {
+    const h=horses.get(key);
+    box.append(el("p",{class:"meta",text:[h.umaban,h.name].filter(Boolean).join(" ")+"　"+opponentBrief(h)}));
+  }
+  return box;
+}
+
+function mdPreview(d) {
+  const m = d.md_forecast;
+  if (d.result) return null;
+  if (!m?.entries?.length) {
+    const w = d.md_waiting;
+    if (!w) return null;
+    if (!Object.keys(w.rules).length) return el("p",{class:"meta",
+      text:w.name+"は過去"+w.years.length+"回で基準を満たす共通点がないため、比較用の2点はありません。"});
+    return el("details",{class:"md-live"},
+      el("summary",{text:w.name+"　勝ち馬の共通点（過去"+w.years.length+"回）"}),
+      el("p",{text:Object.entries(w.rules).map(([k,[n,t]])=>k+" "+n+"/"+t).join(" ／ ")}),
+      mergedRuleNote(w.merged),
+      mdFilterPanel(w.shortlist),
+      el("p",{text:"評価は保留中です。枠順と全頭の発売中オッズがそろってから出馬表を更新してください。"}));
+  }
+  const byKey = new Map(d.horses.map(h=>[h.key,h]));
+  if (m.entries.some(e=>byKey.get(e.key)?.horse_id !== e.horse_id)) return null;
+  const pct = n => (100*n).toFixed(1)+"%";
+  const rules = Object.entries(m.common?.used || {});
+  const pooled = m.course?.mode === "pooled";
+  const box = el("section", {class:"md-live"},
+    el("div", {class:"md-live-title"}, el("b",{text:m.ticket ? "血統＋市場＋重賞の共通点" : "血統＋市場の3着内見込み"}),
+      el("span",{text:"検証中　"+m.at.slice(11,16)+"時点"})),
+    el("div", {class:"md-live-picks"}, m.entries.slice(0,3).map(e=>el("div",{},
+      el("b",{text:[e.mark,e.umaban,byKey.get(e.key).name].filter(Boolean).join(" ")}),
+      el("span",{text:m.ticket ? "共通点 "+(rules.length-e.fails.length)+"/"+rules.length : "3着内 "+pct(e.top3)})))));
+  const focus=mdFilterPanel(m.shortlist,m.entries,byKey);
+  if (focus) box.append(focus);
+  if (pooled) box.append(courseImpact(m));
+  if (m.ticket && d.g1_budget) {
+    const review=mdAxisReview(d,byKey);
+    if (review) box.append(review);
+    const [a,b,c] = m.entries, alt=mdPartnerPick(d);
+    const line = el("b",{}), change=el("input",{type:"checkbox"});
+    const note = el("span", {class:"meta", role:"status"});
+    const button = el("button", {class:"btn", text:"比較用の2点を開く", onclick:()=>{
+      if (S.data !== d || S.view !== "race") return;
+      const alternate=!!change.checked;
+      const shape = mdTrialShape(d, Date.now(), alternate);
+      if (!shape) { note.textContent = "オッズを更新し、出走馬と指定の軸・消しを確認してください。"; return; }
+      const origin=alternate?"GⅠ・相手入替（検証用）":"重賞の共通点（検証用）";
+      S.form = kbNorm({race_id:d.race_id,...shape,origin,source:null,result:null,
+        trial:{kind:"g1-md",alternate,key:mdTrialKey(d,alternate),origin}});
+      if (isNarrow()) S.mTab="buy";
+      render();
+      kbShowBuilder();
+    }});
+    const picked=el("div",{});
+    const refresh=()=>{
+      const alternate=!!change.checked, second=alternate ? alt : c;
+      const check=opponentPicks(d,[a,b,second],"この2点の対戦実績");
+      picked.replaceChildren(...(check ? [check] : []));
+      line.textContent=m.ticket+"　"+a.umaban+(m.ticket==="馬単"?" → ":" － ")+b.umaban+"・"+second.umaban;
+      button.disabled=!mdTrialShape(d, Date.now(), alternate);
+      note.textContent=button.disabled ? "更新時刻・出走馬・指定の軸と消しを確認するまで保留" : "";
+    };
+    if (alt && mdTrialShape(d, Date.now(), true)) {
+      const who=e=>e.umaban+" "+byKey.get(e.key).name;
+      change.addEventListener("change",refresh);
+      box.append(el("div",{class:"course-impact"},
+        el("label",{},change,el("b",{text:" 相手2頭目を替える　"+who(c)+" → "+who(alt)})),
+        el("span",{text:"前走GⅠで3着以内。「"+alt.fails[0]+"」だけを外れ、単勝と産駒成績で比べると▲より上。◎・○と券種は固定し、選んだ2点だけを開きます。"})));
+    }
+    refresh();
+    box.append(el("div", {class:"md-live-action"}, line,button,note),picked);
+    if (m.spread && m.spread.budget===d.g1_budget) {
+      box.append(mdSpreadPanel(d,byKey));
+      const dual=mdDualPanel(d,byKey);
+      if (dual) box.append(dual);
+    }
+  }
+  const detail = el("details", {}, el("summary",{text:"全頭の3着内見込みと評価理由"}));
+  if (m.common) {
+    detail.append(el("p",{text:m.common.name+"の過去"+m.common.years.length+"回で、"+
+      (rules.length ? "勝ち馬に共通した条件（該当数／確認数）" : "全頭を比較できる共通点がないため、比較用の2点はありません。")}));
+    if (rules.length) detail.append(el("p",{text:rules.map(([k,[n,t]])=>k+" "+n+"/"+t).join(" ／ ")}));
+    const merged=mergedRuleNote(m.common.merged);
+    if (merged) detail.append(merged);
+    if (m.common.omitted.length) detail.append(el("p",{text:"未確認の馬がいるため全頭の比較から外した条件　"+m.common.omitted.join("・")}));
+  }
+  if (m.ticket) detail.append(el("p",{text:"共通点が多い順。同数なら単勝からの見込みに父の成績を加味し、軸は1着、相手は3着内を重視。"+
+    (pooled ? "資料を照合でき、同コース・同人気帯で他コースと比較できる産駒実績が10走以上ある馬は、距離と競馬場の個別補正をコース補正に置き換えます。ほかは従来どおりです。" : "")+
+    (d.g1_budget ? "軸の単勝が2.9倍以下は馬単、3〜5.9倍は馬連、6倍以上はワイド。" : "GⅠ以外は評価の比較のみ。")+"利益は未確認です。"}));
+  detail.append(el("p",{text:"3着内の表は全馬の単勝と頭数が基準。父の同人気帯が30走以上なら、出走数に応じて縮めた差の20%を反映します。"+
+    (pooled ? "さらに対象馬は馬場不問のコース成績で補正します。合計300%に再配分するため、ほかの馬の確率も少し動きます。" : "全頭で合計300%に調整。")+"重賞の共通点はこの確率に含みません。"}));
+  const tbody = el("tbody");
+  for (const e of m.entries) {
+    const h=byKey.get(e.key), info = e.n == null ? "未収録" : e.n+"走";
+    const name=el("td",{text:(e.mark||"")+e.umaban+" "+h.name});
+    if (pooled && Number.isFinite(e.course_factor)) name.append(el("span",{class:"course-applied",text:"コース補正"}));
+    tbody.append(el("tr",{},name,
+      el("td",{class:"n",text:pct(e.base)}),el("td",{class:"n",text:pct(e.top3)}),
+      el("td",{text:(h.sire || h.sire_book?.name || "父不明")+" "+info}),
+      m.ticket ? el("td",{class:"wrap",text:e.fails.join("・")||"すべて該当"}) : null));
+  }
+  detail.append(el("div",{class:"table-scroll"},el("table",{class:"pp"},
+    thead(["馬名","市場基準","血統込み","父・同人気帯",...(m.ticket?["外れた条件"]:[])],[1,2]),tbody)));
+  box.append(detail);
+  return box;
+}
+
+// 同じ時点の従来方式との差を表示。相手2頭の順番だけが変わっても2点は同じ。
+function courseImpact(m) {
+  const rows=m.entries, n=m.course.applied;
+  const note=el("div",{class:"course-impact"},
+    el("b",{text:"コース補正（馬場不問）　"+n+"/"+rows.length+"頭に適用"}));
+  if (!n) {
+    note.append(el("span",{text:"対象馬がいないため従来方式で評価"}));
+    return note;
+  }
+  if (!m.ticket || rows.length<3 || rows.some(e=>!Number.isInteger(e.course_baseline?.rank))) return note;
+  const old=rows.slice().sort((a,b)=>a.course_baseline.rank-b.course_baseline.rank);
+  const kind=old[0].course_baseline.ticket;
+  if (!kind || old.some((e,i)=>e.course_baseline.rank!==i+1 || e.course_baseline.ticket!==kind)) return note;
+  const changes=[];
+  if (old[0].key!==rows[0].key) changes.push("◎ "+old[0].umaban+"番 → "+rows[0].umaban+"番");
+  const before=old.slice(1,3), after=rows.slice(1,3);
+  const diff=(a,b)=>a.filter(e=>!b.some(x=>x.key===e.key)).map(e=>e.umaban).join("・");
+  const out=diff(before,after);
+  if (out) changes.push("相手 "+out+"番 → "+diff(after,before)+"番");
+  if (kind!==m.ticket) changes.push(kind+" → "+m.ticket);
+  note.append(el("span",{text:changes.length ? "従来からの変更　"+changes.join(" ／ ") : "軸と2点は従来と同じ"}));
+  return note;
+}
+
+// 人気帯はその時刻の単勝に対応するものを使う。切替は保存済み集計の閲覧に限定。
+function coursePreview(d) {
+  const c = d.md_forecast?.course, ctx = d.context;
+  if (!c?.entries?.length || d.result || d.odds_meta?.status !== "middle" ||
+      !["GI","G1"].includes(String(ctx?.grade).normalize("NFKC").trim().toUpperCase()) ||
+      !["芝","ダート"].includes(c.surface) || c.surface !== ctx.surface ||
+      c.venue !== ctx.venue || c.distance !== ctx.distance) return null;
+  const horses = runnersOf(d), byKey = new Map(c.entries.map(e=>[e.key,e]));
+  if (byKey.size !== c.entries.length || byKey.size !== horses.length ||
+      horses.some(h=>!h.key || !h.horse_id || byKey.get(h.key)?.horse_id !== h.horse_id)) return null;
+
+  const states = ["良","稍重","重","不良"], all = "馬場不問";
+  const pooled = c.mode==="pooled";
+  const initial = pooled ? all : [c.assumed,c.official].find(x=>states.includes(x)) || all;
+  const course = c.venue+" "+c.surface+c.distance+"m";
+  const panel = el("details",{class:"md-live course-panel"},
+    el("summary",{text:"産駒のコース別成績　"+course}),
+    el("p",{text:"父・競馬場・芝／ダート・距離・単勝人気帯が同じ産駒の実績です。新潟を除くJRA平地の全クラスが対象です。"+
+      (pooled ? "予想には馬場不問を使います。馬場別は参考と検証用です。" : "印や買い目には反映しません。")}),
+    el("p",{text:"他コースの目安は、同じ父・芝ダート・人気順位・頭数区分で比べた3着内の見込みです。比較できた走りが10走以上のときに表示します。"}),
+    el("p",{text:(c.official ? "発表馬場は"+c.official+"。" : "発表馬場は未確認です。")+
+      (c.assumed ? "想定の"+c.assumed+"は表示のみです。" : "")+
+      (pooled ? "馬場を切り替えても印・買い目・投票シートは変わりません。" : "馬場を切り替えて比較できます。")}));
+  const note = el("p",{role:"status"}), body = el("tbody");
+  const buttons = [all,...states].map(state=>el("button",{
+    type:"button",text:state,onclick:()=>show(state)
+  }));
+  const rate = (hits,n) => el("td",{},el("b",{text:(100*hits/n).toFixed(1)+"%"}),
+    el("span",{text:hits+"/"+n}));
+  function show(state) {
+    for (const b of buttons) b.setAttribute("aria-pressed",String(b.textContent===state));
+    let enough=0;
+    body.replaceChildren();
+    for (const h of horses) {
+      const e=byKey.get(h.key), r=state===all ? e.all : e.by_going?.[state];
+      const header=el("th",{scope:"row"}, el("b",{text:h.umaban+" "+h.name}),
+        el("span",{text:"父 "+(e.sire || h.sire || "不明")+"　"+e.group}),
+        e.through ? el("span",{text:e.through+"まで"}) : null);
+      if (pooled && state===all && e.through) {
+        if (e.verified===false) header.append(el("small",{text:"資料の照合待ち"}));
+        else if (r?.n>=10 && r.matched<10) header.append(el("small",{text:"比較できるのは"+r.matched+"走"}));
+      }
+      const row=el("tr",{},header);
+      if (!e.through || !r || ![r.n,r.wins,r.top3_n].every(Number.isInteger) ||
+          r.wins<0 || r.wins>r.top3_n || r.top3_n>r.n || !r.n) {
+        const reason = !e.through ? "父未収録" : r?.n===0 ? "該当0走" : "集計不明";
+        row.append(el("td",{class:"course-none",colspan:2,text:reason}));
+      } else {
+        if (r.n<10) header.append(el("small",{text:"10走未満"}));
+        else enough++;
+        if (Number.isInteger(r.matched) && r.matched>=10 && r.matched<=r.n &&
+            Number.isInteger(r.hits) && Number.isFinite(r.expected)) {
+          header.append(el("span",{class:"course-comp",text:"比較可能な"+r.matched+"走で3着内"+r.hits+"回。ほかのコースなら"+r.expected.toFixed(1)+"回が目安"}));
+        }
+        row.append(rate(r.wins,r.n), rate(r.top3_n,r.n));
+      }
+      body.append(row);
+    }
+    note.textContent = (pooled && state===all ? all+"　補正を適用したのは"+c.applied+"/"+horses.length+"頭。" :
+      state+"　10走以上の実績があるのは"+enough+"/"+horses.length+"頭。")+"分母は産駒の出走数です。";
+  }
+  panel.append(el("div",{class:"course-options",role:"group","aria-label":"比較する馬場状態"},buttons),note,
+    el("table",{"aria-label":course+"の同じ人気帯の産駒成績"},
+      el("thead",{},el("tr",{},["馬名・父・人気帯","勝率","3着内率"].map(text=>el("th",{scope:"col",text})))),
+      body));
+  show(initial);
+  return panel;
+}
+
 function predictionPanel(d) {
   const f = latestForecast(d), fm = forecastMarks(d), user = getMarks(d.race_id);
   const rows = [];
@@ -701,11 +1476,11 @@ function predictionPanel(d) {
     refs: f.references?.length ? f.references : ["参照の記録なし（「根拠を読む」の各馬の理由を参照）"], f });
   rows.push({ id: "engine", who: "血統エンジン", ver: "アプリの自動評価",
     marks: markList(d, (h) => h.form_ai?.mark),
-    refs: ["成績×0.7＋血統×0.3＋産駒資料（ユーザー提供のMD）×0.5", "オッズ（市場）は見ない"] });
+    refs: ["近走で戦った相手と着順から計算した力の点、産駒資料の条件別成績、資料の騎手欄", "点数の計算ではオッズ（市場）は見ない"] });
   rows.push({ id: "market", who: "市場", ver: "アプリの主予想",
     marks: markList(d, (h) => h.ai?.mark),
     refs: [d.prediction?.ready
-      ? `主予想：市場基準。単勝オッズの人気順（${d.odds_meta?.official_datetime || "時刻不明"}）。成績・血統の確率補正は後続検証で悪化したため未採用`
+      ? `主予想：市場基準。単勝オッズの人気順（${d.odds_meta?.official_datetime || "時刻不明"}）。主予想は人気順のまま、血統を加えた効果は別に集計`
       : `主予想は保留：${d.prediction?.reason || "オッズ未取得"}` +
         (d.market_summary?.source === "yoso" ? "（予想オッズは市場実測ではないので、各馬の「予想オッズの目安」を参考に）" : "")] });
   if (Object.values(user).includes("◎")) rows.push({ id: "user", who: "あなたの印", ver: "画面で付けた印",
@@ -713,6 +1488,19 @@ function predictionPanel(d) {
   const canSheet = d.horses.every((h) => h.umaban || (h.runner_status && h.runner_status !== "entered"));
   const srcIds = new Set(sheetSources(d).map((x) => x.id));
   const panel = el("section", { class: "preds" }, el("h3", { text: "予想（誰の予想か・何を参照したか）" }));
+  const guide = kbSavedGuide(d);
+  if (guide) panel.append(guide);
+  const checked=opponentPanel(d);
+  if (checked) panel.append(checked);
+  const md = mdPreview(d);
+  if (md) panel.append(md);
+  else if (d.md_forecast_error) panel.append(el("p", {class:"meta",text:d.md_forecast_error}));
+  const course = coursePreview(d);
+  if (course) panel.append(course);
+  else if (d.md_forecast?.course_error) panel.append(el("p",{class:"meta",text:d.md_forecast.course_error}));
+  const flow = flowPreview(d);
+  if (flow) panel.append(flow);
+  else if (d.flow_error) panel.append(el("p",{class:"meta",text:d.flow_error}));
   for (const r of rows) {
     const ok = canSheet && srcIds.has(r.id);
     // 「消」は印ではない（買い目に入れない馬）。印の並びに混ぜず、後ろに分けて出す。
@@ -728,9 +1516,14 @@ function predictionPanel(d) {
         ? el("ul", { class: "refs" }, r.refs.map((t) => el("li", { text: t })))
         : el("details", { class: "refs" }, el("summary", { text: "参照" }), el("ul", { class: "refl" }, r.refs.map((t) => el("li", { text: t })))),
       el("div", { class: "pact" }, el("button", { class: "btn" + (ok ? " on" : ""), disabled: ok ? null : "",
-        title: ok ? "この印で欄を埋めた状態で買い目を組む画面を開きます（フォーメーション・ボックス）" : "◎が1頭あり、馬番が決まると組めます",
+        title: ok ? (guide && r.f ? "印をすべて使用。△・☆も相手に含めます" : "この印で欄を埋めた状態で買い目を組む画面を開きます（フォーメーション・ボックス）") : "◎が1頭あり、馬番が決まると組めます",
         text: "この印で買い目を組む", onclick: () => autoTickets(d, r.id) })));
+    if (r.id === "engine") {
+      const review = engineReview(d);
+      if (review) row.append(review);
+    }
     if (r.f) {
+      if (guide && ok) row.append(el("span", { class: "refs kb-all-note", text: "印から組む場合は押さえも含みます" }));
       const why = el("details", { class: "why" }, el("summary", { text: "根拠を読む（参照・各馬の理由・注記）" }),
         el("ul", { class: "refl" }, r.refs.map((t) => el("li", { text: t }))));
       if (r.f.user_instruction?.length) why.append(el("p", { class: "meta", text: "ユーザーの指示：" + r.f.user_instruction.join("／") }));
@@ -784,7 +1577,9 @@ function sheetSources(d) {
 function autoTickets(d, want) {
   if (S.data !== d) return;
   S.form = newForm(d, want || sheetSources(d)[0]?.id);
+  if (isNarrow()) S.mTab = "buy";   // スマホは買い目のタブへ（2026-12-12）
   render();
+  kbShowBuilder();
 }
 
 function participationPanel(d) {
@@ -979,8 +1774,10 @@ const kbSheetId = (t, c) => `${BET[t][0]}:${c.join("-")}`;          // 投票シ
 // オッズは組を変えると読む（2026-11-27 から。前は押すまで取らなかった。kbAuto）。
 const formKey = (raceId) => `form:${raceId}`;
 function saveForm(f) {
+  // 口数の変更・再表示では比較案の照合を続ける。手で組み替えた時や別の本線に切り替えた時は解除。
+  if (f.trial && f.origin !== f.trial.origin) delete f.trial;
   lsSet(formKey(f.race_id), JSON.stringify({ type: f.type, mode: f.mode, cols: f.cols, axisPos: f.axisPos || 1, multi: !!f.multi,
-    unit: f.unit || 1, source: f.source && { id: f.source.id, label: f.source.label } }));
+    unit: f.unit || 1, source: f.source && { id: f.source.id, label: f.source.label }, trial: f.trial }));
 }
 const kbUnit = (v) => Math.max(1, Math.min(9999, Math.round(Number(v)) || 1));
 // 足りない項目を足す（「レースの選定」の候補など、古い形の S.form にも）
@@ -1008,6 +1805,8 @@ function newForm(d, sourceId) {
     kbNorm(form);
     const src = old.source && sheetSources(d).find((x) => x.id === old.source.id);
     if (src) form.source = { id: src.id, label: src.label, marks: src.marks };
+    if (typeof old.trial?.key === "string" && (old.trial.kind==="g1-md" || /^比較案 /.test(old.trial.origin)))
+      Object.assign(form, {trial:old.trial, origin:old.trial.origin, trialOpen:old.trial.kind!=="g1-md"});
   }
   return form;
 }
@@ -1047,10 +1846,14 @@ function formChanged(f) {
 // 軸は「その軸で読んだか」で見る（馬連1組で判定して読まないことがあった）・予約は画面ごと（同じ形の別の画面で止まっていた）・
 // 覚えた返事を書き換えない（前の方式名が残った）・止まった通信は KB_TIMEOUT で打ち切る・KB_STALE より古いオッズは読み直す。
 const KB_AUTO_MS = 700, KB_AUTO_AGE = 60000, KB_STALE = 300000, KB_TIMEOUT = 75000;
-const KB = { race: null, odds: new Map(), at: new Map(), meta: {}, resp: new Map(), axes: new Map(), auto: {} };
+const KB = { race: null, win: null, winError: null, odds: new Map(), at: new Map(), meta: {}, resp: new Map(), axes: new Map(), auto: {} };
 function kbOddsFor(rid) {
   if (KB.race !== rid) {
     kbAutoStop();
+    kbLiveStop();
+    KB.win = null;
+    KB.winError = null;
+    Object.assign(LIVE, { busy: false, last: 0, err: null, gap: KB_LIVE_MS });
     KB.race = rid; KB.odds = new Map(); KB.at = new Map(); KB.meta = {}; KB.resp = new Map(); KB.axes = new Map(); KB.auto = {};
   }
   return KB;
@@ -1059,8 +1862,20 @@ function kbAutoStop() {
   if (typeof clearTimeout !== "function") return;
   for (const k of ["sheetT", "axisT", "cartT"]) if (KB.auto[k] != null) clearTimeout(KB.auto[k]);
 }
-// 読み終わったあとの描き直しは、レースの画面を見ているときだけ
-const kbRender = () => { if (S.view === "race" && S.data) render(); };
+// 組別オッズの受信で入力欄を作り直すと、入力途中でキーボードが閉じてしまう。
+// 取得は続け、表示は編集の終了まで待つ。change で描画済みの欄は更新不要。
+const kbEditing = new WeakSet();
+function kbRender() {
+  if (S.view !== "race" || !S.data) return;
+  const field = document.activeElement;
+  if (!field?.matches?.(".kb-in,.kb-sel")) return render();
+  if (kbEditing.has(field)) return;
+  kbEditing.add(field);
+  field.addEventListener("blur", () => {
+    kbEditing.delete(field);
+    setTimeout(() => { if (field.isConnected) kbRender(); }, 0);
+  }, {once:true});
+}
 // /api/combos を待つのは KB_TIMEOUT まで（iPhone で通信が止まると「読んでいます」のまま押せなかった）
 async function kbApi(url) {
   const ac = typeof AbortController === "function" ? new AbortController() : null;
@@ -1291,20 +2106,51 @@ async function kbLiveTick() {
   if (why) { kbRender(); return; }                                // 止めた理由を出す（触る・戻ると kbLiveStart）
   if (typeof document !== "undefined" && document.visibilityState === "hidden") { kbLiveStart(); return; }
   if (LIVE.busy) { kbLiveStart(); return; }
-  LIVE.busy = true;
-  let ok = true;
-  try { await kbLiveRead(d, f); } catch (e) { ok = false; LIVE.err = { at: Date.now(), msg: e.message }; }
+  LIVE.busy = f;
+  let failure = null;
+  try { await kbLiveRead(d, f); } catch (e) { failure = e; }
+  if (LIVE.busy !== f) return;  // 別のレースの読み直しを止めない
   LIVE.busy = false;
-  if (ok) { LIVE.err = null; LIVE.gap = KB_LIVE_MS; LIVE.last = Date.now(); } else LIVE.gap = Math.min(LIVE.gap * 2, KB_LIVE_MAX);
+  if (S.form !== f || S.data !== d) { kbRender(); return; }
+  if (failure) {
+    LIVE.err = { at: Date.now(), msg: failure.message };
+    LIVE.gap = Math.min(LIVE.gap * 2, KB_LIVE_MAX);
+  } else {
+    LIVE.err = null;
+    LIVE.gap = KB_LIVE_MS;
+    LIVE.last = Date.now();
+  }
   kbRender();
   if (S.form === f) kbLiveStart();
 }
+// 発表日時は同じ提供元の日本時間。発売中から予想オッズに戻る応答も古いものとして扱う。
+const KB_WIN_STATUS = ["yoso", "middle", "result"];
+function kbWinOlder(w, base) {
+  if (!base) return false;
+  return KB_WIN_STATUS.indexOf(w.status) < KB_WIN_STATUS.indexOf(base.status)
+    || (base.official_datetime && (!w.official_datetime || w.official_datetime < base.official_datetime));
+}
+const kbValidWin = (price) => Number.isFinite(price) && price >= 1;
+
 // 1回分：単勝・人気、見ている組、投票内容の組。maxAge は間隔の半分（ほかの道で直前に読んだ組は読み直さない）
 async function kbLiveRead(d, f) {
   const rid = d.race_id, age = KB_LIVE_MS / 2;
-  const w = await kbApi(`/api/win-odds?race_id=${rid}`);
-  if (KB.race !== rid) kbOddsFor(rid);
-  if (w && w.odds && typeof w.odds === "object") KB.win = { at: Date.now(), odds: w.odds, official_datetime: w.official_datetime, status: w.status };
+  const current = () => S.data === d && S.form === f && KB.race === rid && S.view === "race";
+  try {
+    const w = await kbApi(`/api/win-odds?race_id=${rid}`);
+    if (!current()) return;
+    if (w.race_id !== rid || !KB_WIN_STATUS.includes(w.status)
+        || !runnersOf(d).every((h) => kbValidWin(w.odds?.[h.umaban]?.odds))) {
+      throw new Error("全出走馬の単勝オッズを確認できません");
+    }
+    if (kbWinOlder(w, KB.win) || kbWinOlder(w, d.odds_meta)) throw new Error("前回より古い単勝オッズを受信しました");
+    KB.win = w;
+    KB.winError = null;
+  } catch (e) {
+    if (!current()) return;
+    KB.winError = e.message;
+    throw e;
+  }
   if (f.view === "odds") {
     const ax = f.axis;
     if (ax && KB.axes.has(ax) && f.oddsBusy == null) { await kbFetch(rid, kbAxisReqs(d, ax), age); if (KB.race === rid) KB.axes.set(ax, Date.now()); }
@@ -1314,21 +2160,29 @@ async function kbLiveRead(d, f) {
     // 読んでいる間に組を変えたら差し替えない（変えた形は kbAuto が読む）
     if (S.form === f && kbFormSig(d, f) === sig && f.result && !f.result.loading && !f.result.error) f.result = kbBuildResult(f, rs);
   }
+  if (!current()) return;
   const lines = kbState(d).lines;
   if (lines.length) await kbFetch(rid, lines.flatMap((l) => kbRequests(kbShape(l))), age);
 }
 // 買い目を組む画面で使う単勝・人気：リアルタイムの単勝（KB.win）があれば差し替えた写し（レースの画面の馬柱は解析のまま）
 function kbLiveData(d) {
-  const w = KB.race === d.race_id ? KB.win : null;
-  if (!w || !w.odds || !Object.keys(w.odds).length) return d;
-  return { ...d, odds_meta: { ...(d.odds_meta || {}), status: w.status || d.odds_meta?.status, official_datetime: w.official_datetime, live: true },
-    horses: d.horses.map((h) => { const o = w.odds[h.umaban]; return o && Number.isFinite(o.odds) ? { ...h, odds: o.odds } : h; }) };
+  if (KB.race !== d.race_id) return d;
+  // 失敗時に出馬表の古い数字で補うと、取消馬や別時点の馬を1番人気にしてしまう。
+  if (KB.winError) return { ...d, odds_meta: { winError: KB.winError },
+    horses: d.horses.map((h) => ({ ...h, odds: null, win_ninki: null })) };
+  const w = KB.win;
+  if (!w || kbWinOlder(w, d.odds_meta)) return d;
+  return { ...d, odds_meta: { ...d.odds_meta, status: w.status, official_datetime: w.official_datetime, live: true },
+    horses: d.horses.map((h) => {
+      const quote = w.odds[h.umaban];
+      return { ...h, odds: quote?.odds ?? null, win_ninki: quote?.ninki ?? null };
+    }) };
 }
 // 見出しの横の表示：自動で更新しているか・いつのオッズか・止めている理由
 function kbLiveBadge(d, f) {
   const why = kbLiveWhyNot(d, f);
   if (why && why !== "closed") return el("span", { class: "meta kb-live off", text: why });
-  const w = KB.race === d.race_id ? KB.win : null;
+  const w = KB.race === d.race_id && !KB.winError ? KB.win : null;
   const t = w?.official_datetime ? String(w.official_datetime).slice(11, 19) : "";
   return el("span", { class: "meta kb-live", text: `オッズ自動更新 ${KB_LIVE_MS / 1000}秒ごと${t ? `（${t}時点）` : ""}` +
     (LIVE.err ? `・読めないので${Math.round(LIVE.gap / 1000)}秒あけます` : "") });
@@ -1433,13 +2287,13 @@ function kbFinish(d) {
   return m;
 }
 // 取消・除外の馬を含む組は返還（収支の scripts/pnl.py と同じ。競走中止は返還しない）
-const KB_VOID = new Set(["取消", "除外"]);
+const KB_VOID = new Set(["取", "消", "取消", "出走取消", "取り消し", "除", "除外", "競走除外", "出走除外"]);
 function kbVoid(d, fin, u) {
   const f = fin?.get(u);
   if (KB_VOID.has(f)) return true;
   if (f !== undefined) return false;
   const h = d.horses.find((x) => x.umaban === u);
-  return !!(h && h.runner_status && !["entered", "finished"].includes(h.runner_status) && !/中止/.test(h.runner_status));
+  return ["cancelled", "excluded"].includes(h?.runner_status);
 }
 // 枠連の返還：その枠の馬が全部取消・除外のとき、同じ枠どうしは残りが1頭以下のとき（scripts/pnl.py と同じ）
 function kbWakuVoid(d, fin, c) {
@@ -1459,19 +2313,66 @@ function kbWakuFin(d, fin) {
   }
   return m;
 }
-// 100円あたりの払戻（同着で組が2つあれば両方）。順序のない式別は並びを問わない。
-function kbPay(d, t, c) {
+// scripts/pnl.py の triple_verified と同様、1〜3着の同着全通りを払い戻し表と照合する。
+function kbTriplesVerified(rows, ordered, pay) {
+  const finish = new Map(rows.map(x => [String(x.umaban), Number(x.chakujun)]));
+  if (finish.size !== rows.length) return false;
+  const top = [...finish.keys()].filter(n => [1, 2, 3].includes(finish.get(n)));
+  const places = top.map(n => finish.get(n)).sort(byNum).slice(0, 3);
+  if (places.some(v => places.indexOf(v) + 1 !== v)) return false;
+  if (top.length < 3) {
+    // 着順表を省略した旧データでは、分かる着と矛盾しない1組だけ許す。
+    if (pay.size !== 1 || new Set(places).size !== places.length) return false;
+    const nums = pay.keys().next().value.split("-");
+    return nums.every(n => !finish.has(n) || top.includes(n)) &&
+      top.every(n => nums.includes(n) && (!ordered || nums[finish.get(n) - 1] === n));
+  }
+  const pools = places.map(v => top.filter(n => finish.get(n) === v));
+  const expected = new Set();
+  for (const a of pools[0]) for (const b of pools[1]) for (const c of pools[2]) {
+    if (a === b || b === c || a === c) continue;
+    expected.add((ordered ? [a, b, c] : [a, b, c].sort(byNum)).join("-"));
+  }
+  return expected.size === pay.size && [...expected].every(k => pay.has(k));
+}
+// 100円あたりの払戻。0円は外れ、null は払戻表が不完全で判定できない場合。
+function kbPayouts(d, t) {
   const p = d.result?.payout?.[BET[t][0]];
-  if (!p || d.result.provisional) return 0;
   const [, size, ordered] = BET[t];
-  const want = (ordered ? c : [...c].sort(byNum)).join("-");
-  let sum = 0;
-  (p.result || []).forEach((_, i) => {
-    if (i % size) return;
-    const set = (p.result || []).slice(i, i + size).map(String);
-    if ((ordered ? set : [...set].sort(byNum)).join("-") === want) sum += Number(String((p.payout || [])[i / size] || "").replace(/\D/g, "")) || 0;
-  });
-  return sum;
+  if (d.result?.provisional || !Array.isArray(p?.result) || !Array.isArray(p?.payout) ||
+      !p.payout.length || p.result.length !== p.payout.length * size) return null;
+  const pay = new Map();
+  for (const [i, value] of p.payout.entries()) {
+    const amount = String(value).trim().match(/^([0-9]+|[0-9]{1,3}(?:,[0-9]{3})+)円?$/);
+    const yen = amount && Number(amount[1].replaceAll(",", ""));
+    const nums = p.result.slice(i * size, (i + 1) * size).map(String);
+    if (!Number.isSafeInteger(yen) || yen <= 0 ||
+        nums.some(n => !/^[1-9]\d?$/.test(n) || Number(n) > (isWaku(t) ? 8 : 18)) ||
+        (!isWaku(t) && new Set(nums).size !== size)) return null;
+    const key = (ordered ? nums : nums.sort(byNum)).join("-");
+    if (pay.has(key)) return null;
+    pay.set(key, yen);
+  }
+  if (size === 3 && !kbTriplesVerified(d.result.rows || [], ordered, pay)) return null;
+  // 1、2着同着の払戻が1組丸ごと欠けた場合も外れ扱いしない。枠連は同じ枠の組をまとめる。
+  if (["3", "4", "6"].includes(t)) {
+    const rows = d.result.rows || [];
+    const first = rows.filter(x => Number(x.chakujun) === 1);
+    const second = first.length > 1 ? first : rows.filter(x => Number(x.chakujun) === 2);
+    const frames = isWaku(t) && new Map(d.horses.map(h => [String(h.umaban), h.waku]));
+    const expected = new Set();
+    for (const a of first) for (const b of second) {
+      if (a === b) continue;
+      const ns = [a, b].map(x => frames ? frames.get(String(x.umaban)) : x.umaban);
+      expected.add((ordered ? ns : ns.sort(byNum)).join("-"));
+    }
+    if (!expected.size || expected.size !== pay.size || [...expected].some(k => !pay.has(k))) return null;
+  }
+  return pay;
+}
+function kbPay(d, t, c, table = kbPayouts(d, t)) {
+  if (!table) return null;
+  return table.get((BET[t][2] ? c : [...c].sort(byNum)).join("-")) ?? 0;
 }
 // 外れた組がどこまで来たか（同着は同じ着の数。11/22 東京12Rは2着同着）。pay(式別, 組) は100円あたりの払戻
 // （三連単の「三連複なら的中」は払戻で確かめる。3着同着だと3頭とも3着内でも三連複が外れることがある：11/22 夜の点検で216組）。
@@ -1490,7 +2391,12 @@ function kbNear(t, c, fin, pay = () => 0) {
   if (name === "馬連") return top(2) === 1 && top(3) === 2 ? "1頭が3着" : top(2) === 1 ? "1頭だけ2着内" : "";
   if (name === "ワイド") return top(3) === 1 ? "1頭だけ3着内" : "";
   if (name === "枠連") return c[0] !== c[1] && top(2) === 1 ? "1つの枠だけ2着内" : "";   // fin は枠ごとの着（kbWakuFin）
-  if (name === "三連単") return top(3) === 3 ? (pay("7", [...c].sort(byNum)) > 0 ? "着順違い（三連複なら的中）" : "3頭とも3着内（同着で三連複も外れ）") : top(3) === 2 ? "2頭が3着内" : "";
+  if (name === "三連単" && top(3) === 3) {
+    const trio = pay("7", [...c].sort(byNum));
+    if (trio == null) return "3頭とも3着内（三連複の払戻は確認待ち）";
+    return trio > 0 ? "着順違い（三連複なら的中）" : "3頭とも3着内（同着で三連複も外れ）";
+  }
+  if (name === "三連単") return top(3) === 2 ? "2頭が3着内" : "";
   if (name === "三連複") return top(3) === 2 ? "2頭が3着内" : "";
   return "";
 }
@@ -1499,16 +2405,149 @@ function kbNear(t, c, fin, pay = () => 0) {
 const KB_NEAR_ORDER = ["裏", "着順違い", "3頭とも3着内", "1着は的中・相手が3着", "1頭が3着", "2頭が3着内", "2着は的中", "1着は的中", "1着に置いた馬が2着", "1着に置いた馬が3着", "1頭だけ2着内", "1つの枠だけ2着内", "1頭だけ3着内"];
 const kbNearRank = (n) => { const i = KB_NEAR_ORDER.findIndex((p) => n.startsWith(p)); return i < 0 ? 99 : i; };
 
+/* 保存予想の組だけを使う。印の一括入力や人気連動の候補とは独立。 */
+function kbSavedPlan(d) {
+  const f = latestForecast(d);
+  if (!f || d.result) return null;
+  const author = f.author || "Claude";
+  if (f.pass || (!f.tickets?.length && /(?:^|・)見送り$/.test(f.stage || ""))) return { author, skip: true };
+  // md-v3 は本線の馬単と比較用の馬連を併記。券種の指定がない混在記録は選ばない。
+  const tickets = (f.tickets || []).map((t,i) => ({...t, entries:f.ticket_entries?.[i]}))
+    .filter(t => !f.primary_type || t.type === f.primary_type);
+  if (!tickets.length) return null;
+  const type = BET_CODE[tickets[0].type];
+  if (!type || isWaku(type) || !tickets.every(t => t.type === BET[type][0])) return null;
+  const [, size, ordered] = BET[type];
+  const run = runnersOf(d);
+  const invalid = {author, issue: "出走馬と保存した組を照合できません。取消・変更や馬番をご確認ください。"};
+  if (["error", "mismatch"].includes(d.card_update?.status) ||
+      (f.ticket_entries && f.ticket_entries.length !== f.tickets.length)) return invalid;
+  // 馬名しかない旧版は同じ予想の印から馬IDを確認。記録に番号があれば両方照合する。
+  const user = getMarks(d.race_id);
+  const pairs = [];
+  for (const ticket of tickets) {
+    if (ticket.members?.length !== size || (f.ticket_entries && ticket.entries?.length !== size)) return invalid;
+    const hs = [];
+    for (const [i, name] of ticket.members.entries()) {
+      const saved = ticket.entries?.[i];
+      const ms = (f.marks || []).filter(m => m.name === name);
+      if (ms.length !== 1 || !ms[0].horse_id) return invalid;
+      if (ms[0].mark === "消") return {author, issue: name+"は保存予想で「消」と本線が重なっています。セットを保留しました。"};
+      const found = run.filter(h => h.horse_id === ms[0].horse_id && h.name === name);
+      if (found.length !== 1 || !/^[1-9]\d?$/.test(found[0].umaban)) return invalid;
+      if ((saved?.horse_id && saved.horse_id !== found[0].horse_id) ||
+          (saved?.umaban != null && String(saved.umaban) !== found[0].umaban)) return invalid;
+      if (user[horseKey(found[0])] === "消" || S.forecasts.axis?.excluded?.some(x => x.horse_id === found[0].horse_id))
+        return {author, issue:"保存した本線にあなたの消・除外馬が含まれるため、セットを保留しました。"};
+      hs.push(found[0]);
+    }
+    if (new Set(hs.map(h => h.umaban)).size !== size) return invalid;
+    pairs.push(hs);
+  }
+  const nums = pairs.map(hs => hs.map(h => h.umaban));
+  const axis = f.marks.find(m => m.mark === "◎")?.horse_id;
+  const a = pairs[0].find(h => h.horse_id === axis)?.umaban;
+  let mode = "form", cols = [0,1,2].map(i => i < size ? [...new Set(nums.map(c => c[i]))].sort(byNum) : []);
+  if (size === 2 && !ordered && a && nums.every(c => c.includes(a))) {
+    mode = "nagashi";
+    cols = [[a], nums.map(c => c.find(u => u !== a)).sort(byNum), []];
+    for (const hs of pairs) if (hs[0].umaban !== a) hs.reverse();
+  }
+  const shape = {type, mode, cols, axisPos: 1, multi: false};
+  // 取り込みで組数が増減する場合や重複は一括入力しない。
+  const keys = new Set(nums.map(c => (ordered ? c : [...c].sort(byNum)).join("-")));
+  const expanded = kbExpand(shape);
+  const exact = keys.size === nums.length && expanded.length === keys.size && expanded.every(c => keys.has(c.join("-")));
+  return {author, type, pairs, shape: exact ? shape : null, file: f.file, at: f.created_at};
+}
+
+function kbShowBuilder() {
+  if (isNarrow()) nkToTabs();
+  else $(".formp")?.scrollIntoView?.({ block: "start" });
+}
+
+function kbUseSaved(rid, plan) {
+  const d = S.data;
+  if (!d || d.race_id !== rid || S.view !== "race") return;
+  const current = kbSavedPlan(d);
+  if (!current?.shape || current.file !== plan.file || current.at !== plan.at ||
+      JSON.stringify(current.shape) !== JSON.stringify(plan.shape)) return;
+  const f = S.form?.race_id === rid ? S.form : newForm(d);
+  const src = sheetSources(d).find(x => x.id === "saved");
+  Object.assign(f, current.shape, {view:"sheet", source:src || null, result:null, origin:current.author + "の本線"});
+  S.form = f;
+  if (isNarrow()) S.mTab = "buy";
+  saveForm(f); // 下書きだけ。投票内容・あなたの印には触れない。
+  render();
+  kbShowBuilder();
+}
+
+function kbSavedGuide(d, form = null) {
+  const plan = kbSavedPlan(d);
+  if (!plan) return null;
+  if (plan.issue) return el("p", {class:"kb-warn", text:plan.issue});
+  if (plan.skip) return el("div", {class:"kb-pass"}, el("b", {text:"見送り"}), el("span", {text:plan.author+"の予想は印のみ"}));
+  const {author, pairs, type, shape} = plan;
+  const [kind,,ordered] = BET[type];
+  const active = form && shape && !form.multi && form.type === type && form.mode === shape.mode &&
+    JSON.stringify(usedCols(form)) === JSON.stringify(usedCols(shape));
+  const box = el("section", {class:"kb-guide", "aria-label":author+"の本線", "data-active":String(!!active)});
+  const head = el("div", {class:"kb-guide-head"}, el("span", {class:"kb-tag",text:active ? "本線を選択中" : "本線"}),
+    el("b", {text:kind+" "+pairs.length+"点"}), el("span", {class:"kb-by",text:[author,plan.at && fmtTime(plan.at).slice(5)].filter(Boolean).join(" ・ ")}));
+  const list = el("div", {class:"kb-routes"});
+  const more = el("details", {class:"kb-more"}, el("summary", {text:"残りの組を見る"}));
+  for (const [i, hs] of pairs.entries()) {
+    const route = el("div", {class:"kb-route"}, hs.flatMap((h,j) => [
+      j ? el("span",{class:"kb-link",text:ordered ? "→" : "−"}) : null,
+      el("span",{class:"kb-runner"}, el("b",{class:"wk wk"+(h.waku||0),text:h.umaban}),el("span",{text:h.name}))
+    ]));
+    if (active) {
+      const us = hs.map(h=>h.umaban);
+      const key = (ordered ? us : us.sort(byNum)).join("-");
+      const q = form.result?.combos?.find(c=>c.horses.join("-") === key);
+      const quote = el("div",{class:"kb-quote"});
+      if (q?.odds) {
+        const high = q.odds_high && q.odds_high > q.odds;
+        const value = odds => yen(odds * form.unit * 100);
+        quote.append(el("b",{text:q.odds.toFixed(1)+(high ? "〜"+q.odds_high.toFixed(1) : "")+"倍"}),
+          el("span",{text:"払戻目安 "+value(q.odds)+(high ? "〜"+value(q.odds_high) : "")}));
+      } else quote.append(el("span",{text:!form.result || form.result.loading ? "オッズを読んでいます" : "オッズ未取得"}));
+      route.append(quote);
+    }
+    (i < 3 ? list : more).append(route);
+  }
+  if (pairs.length > 3) list.append(more);
+  box.append(head,list);
+  const check=opponentPicks(d,pairs.flat(),"この本線の対戦実績（現在の出馬表で確認）");
+  if (check) box.append(check);
+  if (shape && !active) box.append(el("button", {class:"kb-use", type:"button",
+    text:"本線"+pairs.length+"点をセット", onclick:()=>kbUseSaved(d.race_id,plan)}));
+  return box;
+}
+
 /* ---------- どう買うか（今のオッズの1番人気で組む） ---------- */
 const kbShinba = (d) => d.context?.grade === "新馬" || /新馬|メイクデビュー/.test(d.race_name || "");
+function kbMarket(run) {
+  if (!run.every((h) => kbValidWin(h.odds))) return [];
+  // 表示の小数1桁が同じでも、票数による人気順は異なる。人気がない旧記録では馬番順。
+  const ranked = run.every((h) => Number.isInteger(h.win_ninki) && h.win_ninki >= 1 && h.win_ninki <= run.length)
+    && new Set(run.map((h) => h.win_ninki)).size === run.length;
+  return [...run].sort((a, b) => a.odds - b.odds || (ranked ? a.win_ninki - b.win_ninki : byNum(a.umaban, b.umaban)));
+}
 function kbHowToBuy(d) {
+  if (["error", "mismatch"].includes(d.card_update?.status) ||
+      d.horses.some(h => h.runner_status && !["entered","cancelled","excluded"].includes(h.runner_status))) return null;
   const run = runnersOf(d);
-  const mk = run.filter((h) => Number.isFinite(h.odds)).sort((a, b) => a.odds - b.odds || byNum(a.umaban, b.umaban));
-  if (mk.length < 3 || mk.length !== run.length) return null;
+  const mk = kbMarket(run);
+  if (mk.length < 3 || run.length !== d.horses.filter(h => !h.runner_status || h.runner_status === "entered").length ||
+      new Set(run.map(h => h.umaban)).size !== run.length) return null;
   const F = mk[0].umaban, shinba = kbShinba(d);
-  const pts = (h) => (Number.isFinite(h.form_ai?.pts) ? h.form_ai.pts : -99);
-  const eng = [...run].sort((a, b) => pts(b) - pts(a) || byNum(a.umaban, b.umaban)).map((h) => h.umaban);
-  const picks = shinba ? [mk[1].umaban, mk[2].umaban] : eng.filter((u) => u !== F).slice(0, 2);
+  const others = mk.slice(1);
+  if (!shinba) {
+    if (!others.every((h) => Number.isFinite(h.form_ai?.pts))) return null;
+    others.sort((a, b) => b.form_ai.pts - a.form_ai.pts || byNum(a.umaban, b.umaban));
+  }
+  const picks = others.slice(0, 2).map((h) => h.umaban);
   const r6 = mk[0].odds < 2 && mk[1].odds >= 2 * mk[0].odds ? mk.slice(1, 4).map((h) => h.umaban) : null;
   // 保存した予想（md-v3）の2着＝そのときの1番人気
   let savedFav = null, savedAt = null;
@@ -1520,23 +2559,165 @@ function kbHowToBuy(d) {
   }
   return { F, picks, shinba, r6, mk, yoso: d.odds_meta?.status === "yoso", savedFav, savedAt };
 }
+// 発走前の比較案。人気と点から決める規則は evaluate_predictions.ticket_plan と同じ。
+function kbTrialRule(d) {
+  const hb = kbHowToBuy(d);
+  if (!hb || !hb.mk.every(h => Number.isFinite(h.form_ai?.pts))) return null;
+  const rank = get => [...hb.mk].sort((a,b) => get(b)-get(a) || byNum(a.umaban,b.umaban)).map(h=>h.umaban);
+  const engine = rank(h => h.form_ai.pts);
+  const F = hb.F, first = hb.picks[0];
+  const mixed = [first, hb.mk.slice(1,3).find(h=>h.umaban!==first).umaban];
+  const partners = get => !hb.shinba && hb.mk.every(h=>Number.isFinite(get(h)))
+    ? rank(get).filter(n=>n!==F).slice(0,2) : null;
+  return {favorite:F, picks:hb.picks, mixed, matched:!hb.shinba && engine[0]===F, shinba:hb.shinba,
+    plain:partners(h=>h.md_effect?.plain_pts), distance:partners(h=>h.md_distance_trial?.pts)};
+}
+
+function kbTrialTimes(d) {
+  const race = S.races?.find(r=>r.race_id===d.race_id);
+  const day = d.context?.date || "";
+  const t = /^([01]?\d|2[0-3]):[0-5]\d$/.test(race?.time || "") && race.time.padStart(5,"0");
+  const post = t && day.replaceAll("-","") === S.date ? Date.parse(day + "T" + t + ":00+09:00") : NaN;
+  const stamp = Date.parse(String(d.odds_meta?.official_datetime || "").replace(" ","T") + "+09:00");
+  return {cutoff:post - 120000, stamp, expiry:stamp + KB_STALE};
+}
+
+function kbTrialCheck(d, rule, now = Date.now()) {
+  if (d.result) return "結果発表のため終了";
+  if (!rule || d.odds_meta?.status !== "middle" || d.odds_meta.winError ||
+      !["芝","ダート"].includes(d.context?.surface)) return "発売中の単勝と全馬の点を確認待ち";
+  const {cutoff, stamp, expiry} = kbTrialTimes(d);
+  if (!Number.isFinite(cutoff)) return "発走時刻を確認待ち";
+  if (now > cutoff) return "発走2分前を過ぎたため終了";
+  if (!Number.isFinite(stamp) || now < stamp - 60000 || now > expiry) return "単勝オッズの時刻を確認・更新してください";
+  const run = runnersOf(d);
+  if (!run.every(h=>h.horse_id && h.runner_status==="entered" && /^engine-v2-/.test(h.form_ai?.version)) ||
+      new Set(run.map(h=>h.horse_id)).size!==run.length || new Set(run.map(h=>h.form_ai.version)).size!==1)
+    return "出走情報・血統評価を確認待ち";
+  if (rule.matched) return "見送り　評価1位と1番人気が一致";
+  if (S.forecasts?.race_id !== d.race_id) return "保存予想の確認待ち";
+  const saved = kbSavedPlan(d);
+  if (saved?.issue || saved?.skip) return saved.issue || "保存予想は見送り";
+  const marks = getMarks(d.race_id), previous = forecastMarks(d);
+  if (run.some(h=>[rule.favorite,...rule.mixed].includes(h.umaban) &&
+    (marks[horseKey(h)]==="消" || previous.get(h.horse_id)==="消" || h.form_ai.mark==="消" ||
+      S.forecasts.axis?.excluded?.some(x=>x.horse_id===h.horse_id)))) return "消・除外馬を含むため保留";
+  return "";
+}
+
+function kbTrialShapes(rule) {
+  const F = rule.favorite, pair = [...rule.mixed].sort(byNum), three = [F,...pair].sort(byNum);
+  return [["4","nagashi",[[F],pair,[]]], ["6","form",[pair,[F],[]]], ["7","box",[three,[],[]]],
+    ["8","nagashi",[[F],pair,[]]], ["8","box",[three,[],[]]]].map(([type,mode,cols]) =>
+      ({type,mode,cols,multi:false,axisPos:1,source:null}));
+}
+
+// BOXでは1番人気が入れ替わっても組自体は同じことがある。支持順・役割と馬IDもセット時に控える。
+function kbTrialKey(d, rule) {
+  const ids = new Map(runnersOf(d).map(h=>[h.umaban,h.horse_id]));
+  return JSON.stringify([d.race_id,rule.shinba,...[rule.favorite,...rule.mixed].map(n=>[n,ids.get(n)])]);
+}
+function kbTrialIssue(d, f) {
+  if (!f.trial) return "";
+  if (f.trial.kind==="g1-md") {
+    const alt=f.trial.alternate;
+    const shape=mdTrialShape(d,Date.now(),alt);
+    if (!shape || f.race_id!==d.race_id || f.trial.key!==mdTrialKey(d,alt) ||
+        shape.type!==f.type || shape.mode!==f.mode || shape.axisPos!==f.axisPos || shape.multi!==f.multi ||
+        JSON.stringify(kbNorm(shape).cols)!==JSON.stringify(f.cols))
+      return "GⅠの2点を再確認してください。オッズの期限・出走馬・指定の軸と消しを照合できません。";
+    return "";
+  }
+  const rule = kbTrialRule(d), issue = kbTrialCheck(d,rule);
+  if (issue) return issue;
+  if (kbTrialKey(d,rule) !== f.trial.key || !kbTrialShapes(rule).some(shape =>
+    shape.type === f.type && shape.mode === f.mode && shape.axisPos === f.axisPos && shape.multi === f.multi &&
+    JSON.stringify(shape.cols) === JSON.stringify(f.cols)))
+    return "人気・評価・出走馬が変わりました。比較案を選び直してください。";
+  return "";
+}
+
+// 次のオッズ取得を待たず、期限を過ぎた時点で入力中の比較案を確認する。
+let kbTrialTimer = null;
+function kbTrialWatch(d, trial) {
+  if (typeof setTimeout !== "function" || typeof clearTimeout !== "function") return;
+  if (kbTrialTimer != null) clearTimeout(kbTrialTimer);
+  kbTrialTimer = null;
+  if (!trial) return;
+  const {cutoff,expiry}=kbTrialTimes(d);
+  const end=trial.kind==="g1-md" ? Date.parse(d.md_forecast.valid_until) : Math.min(cutoff,expiry);
+  kbTrialTimer = setTimeout(() => {
+    kbTrialTimer = null;
+    if (S.form?.trial === trial && S.form.view === "sheet" && S.view === "race" && S.data?.race_id === d.race_id)
+      kbRender();
+  }, Math.max(1, end - Date.now() + 1));
+}
+
+function kbTrialPanel(d,f) {
+  if (d.result || !["芝","ダート"].includes(d.context?.surface)) return null;
+  const rule = kbTrialRule(d), reason = kbTrialCheck(d, rule);
+  const box = el("details", {class:"kb-shortcuts kb-trial", open:f.trialOpen ? "" : null,
+    ontoggle:e=>{if(e.target.isConnected) f.trialOpen=e.target.open;}},
+    el("summary", {}, el("b",{text:"比較案"}), el("span",{text:reason || "1番人気 "+rule.favorite+" ｜ 相手 "+rule.mixed.join("・")})));
+  box.append(el("p",{class:"kb-note",text:"過去の結果から選んだ検証用です。新馬は人気の上位3頭、ほかは評価1位と1番人気が一致したら見送ります。相手は評価から1頭、残る人気上位から1頭です。"}));
+  if (reason) return box;
+  const key = kbTrialKey(d,rule);
+  const [a,b] = rule.mixed, F = rule.favorite;
+  if (!rule.shinba) box.append(el("p",{class:"kb-note",text:"馬単本線の1着候補　"+
+    (rule.plain ? "MD補正前 "+rule.plain.join("・")+" → " : "")+"現行 "+rule.picks.join("・")+
+    (rule.distance ? " ／ 距離別MDの試算 "+rule.distance.join("・") : "")}));
+  box.append(el("p",{class:"kb-note",text:"比較案は馬単 "+a+"・"+b+"→"+F+"、3連単2点は "+F+"→"+a+"→"+b+" と "+F+"→"+b+"→"+a+"。BOXは同じ3頭の全順です。"}));
+  const buttons = el("div",{class:"kb-chips"});
+  const warn = el("p",{class:"kb-note", text:"ボタンで入力欄だけを切り替えます。投票内容への追加・購入の記録は行いません。"});
+  for (const shape of kbTrialShapes(rule)) {
+    const label = BET[shape.type][0]+(shape.mode==="box" && shape.type==="8" ? "BOX" : "")+kbExpand(shape).length+"点";
+    buttons.append(el("button",{type:"button",class:"kb-chip",text:label,onclick:()=>{
+      if (S.data?.race_id!==d.race_id || S.form!==f) return;
+      const live = kbLiveData(S.data), check = kbTrialRule(live);
+      const issue = kbTrialCheck(live, check);
+      if (issue || kbTrialKey(live,check)!==key || JSON.stringify(check)!==JSON.stringify(rule)) {
+        warn.textContent = issue || "人気・評価が変わりました。更新後の組を確認してください。";
+        return;
+      }
+      const origin = "比較案 "+label;
+      Object.assign(f,shape,{result:null, origin, trial:{key,origin}, trialOpen:true});
+      saveForm(f);
+      render();
+    }}));
+  }
+  box.append(buttons, warn);
+  return box;
+}
+
 function kbPresets(d, f) {
   const hb = kbHowToBuy(d);
   const bar = el("div", { class: "kb-chips" }, el("span", { class: "kb-lab", text: "どう買うか" }));
   const out = [bar];
-  if (!hb) { bar.append(el("span", { class: "meta", text: "全頭のオッズが出ると、今の1番人気で本線を組めます" })); return out; }
+  if (!hb) {
+    const issue = d.odds_meta?.winError;
+    bar.append(el("span", { class: issue ? "kb-warn" : "meta", text: issue ? `${issue}。本線の更新を保留しています。` : "出走馬の単勝オッズと評価がそろうと本線を組めます" }));
+    return out;
+  }
   const name = (u) => runnersOf(d).find((h) => h.umaban === u)?.name || "";
   const fav = `${hb.yoso ? "予想オッズの" : "今の"}1番人気 ${hb.F}`;
-  const set = (type, mode, cols, origin) => { Object.assign(f, { type, mode, cols: [...cols, [], []].slice(0, 3), multi: false, axisPos: 1 }); lsSet("formType", type);
-    f.result = null; saveForm(f); f.origin = origin; render(); };
+  const marks = getMarks(d.race_id);
+  const excluded = new Set(runnersOf(d).filter(h => marks[horseKey(h)] === "消" ||
+    (S.forecasts?.race_id === d.race_id && S.forecasts.axis?.excluded?.some(x => x.horse_id === h.horse_id))).map(h => h.umaban));
+  const blocked = picks => [hb.F, ...picks].some(u => excluded.has(u));
+  const blockMain = blocked(hb.picks), blockR6 = hb.r6 && blocked(hb.r6);
+  if (blockMain || blockR6) out.push(el("p",{class:"kb-warn", text:"あなたの消・除外馬を含む組は保留しました。"}));
+  const set = (type, mode, cols, origin) => {
+    if (cols.flat().some(u => excluded.has(u))) return;
+    Object.assign(f, { type, mode, cols: [...cols, [], []].slice(0, 3), multi: false, axisPos: 1, source:null }); lsSet("formType", type);
+    f.result = null; f.origin = origin; saveForm(f); render(); };
   const main = hb.picks.map((u) => `${u}→${hb.F}`).join("・"), hit = hb.picks.map((u) => `${u}−${hb.F}`).join("・");
   bar.append(...[   // 無い押しボタン（r6 本線A）は入れない（DOM の append は null を「null」の文字にする）
-    el("button", { class: "kb-chip fill", title: hb.shinba ? "新馬戦は人気だけの形（2番人気・3番人気→1番人気。2年 106%・79%）" : "md-v3：エンジンの上位2頭（1番人気を除く）→1番人気（2年 90.6%・90.2%）",
-      text: `本線 馬単 ${main}`, onclick: () => set("6", "form", [[...hb.picks].sort(byNum), [hb.F]], `本線（${fav}）`) }),
-    el("button", { class: "kb-chip fill", title: "同じ組の馬連。当たりは約2.4倍、回収は2年とも約1割下",
-      text: `当てにいく 馬連 ${hit}`, onclick: () => set("4", "nagashi", [[hb.F], [...hb.picks].sort(byNum)], `当てにいく（${fav}）`) }),
+    el("button", { class: "kb-chip fill", title: hb.shinba ? "新馬戦は人気だけの形（2番人気・3番人気→1番人気。2年585レースで当たり14.5%・回収93%）" : "エンジンの上位2頭（1番人気を除く）→1番人気（力の点で代えた2年5,871レースで当たり8.1%・回収79%）",
+      disabled:blockMain ? "" : null, text: `本線 馬単 ${main}`, onclick: () => set("6", "form", [[...hb.picks].sort(byNum), [hb.F]], `本線（${fav}）`) }),
+    el("button", { class: "kb-chip fill", title: hb.shinba ? "同じ組の馬連（2年585レースで当たり33.8%・回収93%）" : "同じ組の馬連（2年5,871レースで当たり20.9%・回収77%。馬単と回収はほぼ同じで、当たりは約2.6倍）",
+      disabled:blockMain ? "" : null, text: `当てにいく 馬連 ${hit}`, onclick: () => set("4", "nagashi", [[hb.F], [...hb.picks].sort(byNum)], `当てにいく（${fav}）`) }),
     hb.r6 ? el("button", { class: "kb-chip fill", title: "r6 本線A：1番人気が1倍台で2番人気が2倍以上離れたとき、1番人気から2〜4番人気へ馬連",
-      text: `r6 本線A 馬連 ${hb.r6.map((u) => `${hb.F}−${u}`).join("・")}`, onclick: () => set("4", "nagashi", [[hb.F], [...hb.r6].sort(byNum)], "r6 本線A") }) : null].filter(Boolean));
+      disabled:blockR6 ? "" : null, text: `r6 本線A 馬連 ${hb.r6.map((u) => `${hb.F}−${u}`).join("・")}`, onclick: () => set("4", "nagashi", [[hb.F], [...hb.r6].sort(byNum)], "r6 本線A") }) : null].filter(Boolean));
   out.push(el("p", { class: "kb-note", text: `${fav} ${name(hb.F)}（${fmtOdds(hb.mk[0].odds)}倍）の2着付け。` +
     (hb.shinba ? "新馬戦は力の点がないので、相手は人気の2・3番目。" : "1着の2頭はエンジンの点の上位（1番人気を除く）。") +
     "1番人気が替わったら押し直すと組み直す。金額は入れない。" }));
@@ -1582,22 +2763,41 @@ function kbUnitBox(value, set, label) {
     el("button", { class: "kb-pm", "aria-label": "100円増やす", text: "+", onclick: () => set(value + 1) }));
 }
 function kbTabs(label, items, cur, pick, disabled) {
-  return el("div", { class: "kb-tabs" }, el("span", { class: "kb-lab", text: label }),
+  return el("div", { class: "kb-tabs", role:"group", "aria-label":label }, el("span", { class: "kb-lab", text: label }),
     items.map(([k, n]) => el("button", { class: "kb-tab" + (cur === k ? " on" : ""), "aria-pressed": String(cur === k),
       disabled: disabled && disabled(k) ? "" : null, text: n, onclick: () => pick(k) })));
 }
+function kbJump(target) {
+  const section = $(target);
+  section?.scrollIntoView?.({block:"start"});
+  section?.focus?.({preventScroll:true});
+}
+function kbCartLink(n) {
+  return el("button", {class:"kb-cart-link", text:"投票内容 " + n + "行", onclick:()=>kbJump(".kb-cart")});
+}
+function kbPreview(f, n) {
+  if (!n) return null;
+  const wk = isWaku(f.type);
+  const title = kbColHeads(f);
+  return el("div",{class:"kb-preview"}, usedCols(f).map((col,i) =>
+    el("span",{}, el("span",{class:"kb-pre-lab",text:title[i]}),
+      el("b",{text:col.slice(0,6).join("・")+(col.length>6 ? " ほか"+(col.length-6) : "")+(wk ? "枠" : "")}))));
+}
 function formationPanel(d) {
   const f = kbNorm(S.form);
-  const box = el("section", { class: "formp" });
+  const box = el("section", { class: "formp", tabindex:"-1" });
+  const st = kbState(d);
   box.append(el("div", { class: "bar kb-head" }, el("b", { text: "買い目を組む" }),
-    el("span", { class: "meta", text: f.source ? `${f.source.label}で埋めた形から` : "馬を選んで組む" }),
+    el("span", { class: "meta kb-source", text: f.origin || (f.source ? `${f.source.label}で埋めた形から` : "馬を選んで組む") }),
     el("span", { class: "kb-views" }, [["sheet", "出馬表から選ぶ"], ["odds", "オッズから選ぶ"]].map(([k, n]) =>
-      el("button", { class: "kb-tab" + (f.view === k ? " on" : ""), "aria-pressed": String(f.view === k), text: n, onclick: () => { f.view = k; render(); } }))),
+      el("button", { class: "kb-tab" + (f.view === k ? " on" : ""), "aria-pressed": String(f.view === k), text: n, onclick: () => { f.view = k; render(); } })),
+      kbCartLink(st.lines.length)),
     kbLiveBadge(d, f),
-    el("button", { class: "btn", text: "閉じる", onclick: () => { S.form = null; render(); } })));
+    el("button", { class: "btn", text: "閉じる", onclick: () => { S.form = null; if (isNarrow()) S.mTab = "card"; render(); } })));
   const grid = el("div", { class: "kb-grid" });
   const dl = kbLiveData(d);   // 単勝・人気はリアルタイムの値（2026-11-28）
-  grid.append(f.view === "odds" ? kbOddsView(dl, f) : kbSheetView(dl, f), kbCartPanel(d));
+  const builder = f.view === "odds" ? kbOddsView(dl, f) : kbSheetView(dl, f);
+  grid.append(builder, kbCartPanel(d, st));
   box.append(grid);
   kbAuto(d, f);   // 押さなくてもオッズと払戻を読む（2026-11-27）
   // 開いている間はリアルタイムで読み直す（2026-11-28）。止める理由（触っていない・発走した・結果が出た）があるときは始めない
@@ -1609,14 +2809,22 @@ function formationPanel(d) {
 function kbSheetView(d, f) {
   const [name, size, ordered] = BET[f.type];
   const card = el("div", { class: "kb-card" });
-  card.append(...kbPresets(d, f));
+  const guide = kbSavedGuide(d, f);
+  if (guide) card.append(guide);
+  const trial = kbTrialPanel(d,f);
+  if (trial) card.append(trial);
+  const shortcuts = el("details", { class:"kb-shortcuts", open:(f.shortcuts ?? !guide) ? "" : null,
+    ontoggle:e=>{ if (e.target.isConnected) f.shortcuts=e.target.open; } },
+    el("summary", {}, el("b",{text:"人気から組む・印で埋める"}), el("span",{text:"組み方を選ぶ"})),
+    ...kbPresets(d, f));
+  card.append(shortcuts);
   const srcs = sheetSources(d);
-  card.append(el("div", { class: "kb-chips" }, el("span", { class: "kb-lab", text: "印で埋める" }),
+  shortcuts.append(el("div", { class: "kb-chips" }, el("span", { class: "kb-lab", text: "印で埋める" }),
     // Claude の予想は版の説明が長いので、ボタンには誰の予想かだけ（説明は title と「…で埋めた形から」に出る）
     srcs.length ? srcs.map((x) => el("button", { class: "kb-chip" + (f.source?.id === x.id ? " on" : ""), title: x.label,
       text: x.id === "saved" && x.label.includes("の予想（") ? x.label.slice(0, x.label.indexOf("の予想（") + 3) : x.label, onclick: () => { fillForm(f, d, x.id); formChanged(f); } }))
-      : el("span", { class: "meta", text: "◎が1頭の予想がまだありません" }),
-    el("button", { class: "kb-chip", text: "全部クリア", onclick: () => { f.cols = [[], [], []]; f.source = null; formChanged(f); } })));
+      : el("span", { class: "meta", text: "◎が1頭の予想がまだありません" })));
+  if (guide && srcs.some(s=>s.id==="saved")) shortcuts.append(el("p",{class:"kb-note",text:"印で埋めると△・☆などの押さえも含みます。"}));
   card.append(kbTabs("式別", KB_TYPE_ORDER.map((k) => [k, BET[k][0]]), f.type, (k) => {
     if (f.type === k) return;
     if (isWaku(k) !== isWaku(f.type)) f.cols = f.cols.map((c) => kbConvertCol(d, c, isWaku(k)));   // 枠連⇔馬番（同じ馬を選んだまま）
@@ -1639,18 +2847,24 @@ function kbSheetView(d, f) {
     if (f.mode === "nagashi" && ordered) {
       const places = size === 2 ? [[1, "1着ながし"], [2, "2着ながし"]] : [[1, "軸1着"], [2, "軸2着"], [3, "軸3着"]];
       card.append(el("div", { class: "kb-opts" }, places.map(([v, n]) => el("button", { class: "kb-chip" + (!f.multi && f.axisPos === v ? " on" : ""),
-        "aria-pressed": String(!f.multi && f.axisPos === v), text: n, onclick: () => { f.axisPos = v; f.multi = false; formChanged(f); } })),
+        "aria-pressed": String(!f.multi && f.axisPos === v), text: n, onclick: () => {
+          if (f.trial && !f.multi && f.axisPos === v) return;
+          f.axisPos = v; f.multi = false; formChanged(f); } })),
         el("button", { class: "kb-chip" + (f.multi ? " on" : ""), "aria-pressed": String(f.multi), text: "マルチ（軸の着を問わない）", onclick: () => { f.multi = !f.multi; formChanged(f); } })));
     }
     if (f.mode === "nagashi" && !ordered && size === 3) card.append(el("p", { class: "kb-note", text: "軸は1頭か2頭（軸2頭なら相手から1頭）" }));
   }
   const heads = kbColHeads(f), runners = runnersOf(d), fin = kbFinish(d);
+  const n = kbExpand(f).length;
+  card.append(el("div", {class:"kb-choice"},
+    el("b",{text: n ? "選択中" : "馬を選ぶ"}), kbPreview(f,n),
+    el("button",{class:"kb-reset",text:"全部クリア",onclick:()=>{f.cols=[[],[],[]];f.source=null;formChanged(f);}})));
   const wk = isWaku(f.type), unit = (h) => (wk ? String(h.waku || "") : h.umaban);
   const span = new Map(), firstOf = new Set();   // 枠連：枠の頭数（最初の行に選ぶ欄をまとめる）
   if (wk) for (const h of runners) span.set(unit(h), (span.get(unit(h)) || 0) + 1);
   if (wk) card.append(el("p", { class: "kb-note", text: "枠連は枠番で選びます（同じ枠の馬はまとめて）。同じ枠どうし（例 4−4）は、2頭以上いる枠を両方の欄に選んだときだけ組みます（ボックスには入りません）。" }));
   const marks = f.source?.marks || sheetSources(d)[0]?.marks || {};
-  const pop = new Map(runners.filter((h) => Number.isFinite(h.odds)).sort((a, b) => a.odds - b.odds || byNum(a.umaban, b.umaban)).map((h, i) => [h.umaban, i + 1]));
+  const pop = new Map(kbMarket(runners).map((h, i) => [h.umaban, i + 1]));
   // 選ぶ欄は馬番のすぐ右（スマホ幅でも横にずらさずに押せる）。印は「印で埋める」で選んだ予想の印（消は赤）。
   const thr = el("tr", {}, wk ? el("th", { text: "枠" }) : null, el("th", { text: "馬番" }),
     heads.map((t, i) => el("th", { class: "colh" }, el("div", { text: t }),
@@ -1679,20 +2893,30 @@ function kbSheetView(d, f) {
       fin ? el("td", { class: "n kb-fin" + (typeof fn === "number" && fn <= 3 ? " top" : ""), text: typeof fn === "number" ? `${fn}着` : fn || "—" }) : null));
   }
   card.append(el("div", { class: "table-scroll" }, el("table", { class: "pp formt" }, el("thead", {}, thr), tb)));
-  const n = kbExpand(f).length;
   const msg = n > 5000 ? el("span", { class: "note", text: "5000点までです" })
     : n ? null : el("span", { class: "meta", text: wk ? (ncolOf(f) === 1 ? "2つ以上の枠を選ぶと組めます" : f.mode === "nagashi" ? "軸の枠と相手の枠を選ぶと組めます"
       : f.mode === "normal" ? "各欄に1つずつ枠を選ぶと組めます" : "各欄に枠を入れると組めます（同じ枠どうしは2頭以上いる枠だけ）")
       : ncolOf(f) === 1 ? `${size === 1 ? 1 : size}頭以上選ぶと組めます`
       : f.mode === "nagashi" ? "軸と相手を選ぶと組めます" : f.mode === "normal" ? "各欄に1頭ずつ選ぶと組めます" : "各欄に馬を入れると組めます（同じ馬は1組に1回）" });
   if (msg) card.append(el("p", { class: "kb-hint" }, msg));
-  card.append(el("div", { class: "bar formfoot kb-foot" }, el("b", { text: n > 5000 ? `${kbLabel(f)} 5000点超` : `${kbLabel(f)} ${n}点` }),
+  const trialSelection = f.trial, trialIssue = kbTrialIssue(d,f);
+  kbTrialWatch(d,trialIssue ? null : trialSelection);
+  card.append(el("div", { class: "bar formfoot kb-foot", "data-empty":String(!n) }, el("b", { text: n > 5000 ? `${kbLabel(f)} 5000点超` : `${kbLabel(f)} ${n}点` }),
     kbUnitBox(f.unit, (v) => { f.unit = kbUnit(v); saveForm(f); render(); }, "1点"),
     el("span", { class: "kb-sum", text: `計 ${yen(n * f.unit * 100)}` }),
-    kbPayInfo(d, f, n),   // 押さなくても、組を変えると読んで払戻を出す（2026-11-27）
-    el("button", { class: "btn", disabled: n && n <= 5000 ? null : "", text: "オッズを読み直す", onclick: () => calcForm() }),
-    el("button", { class: "btn primary kb-add", disabled: n && n <= 5000 ? null : "", text: "投票内容に追加",
-      onclick: () => kbAddLine(d, kbLineFromForm(f)) })));
+    trialIssue ? el("span", { class:"kb-pay kb-warn", role:"alert", text:"比較案の追加を保留　"+trialIssue }) : kbPayInfo(d, f, n),
+    el("span", {class:"kb-read"},
+      f.result?.combos?.length ? el("button",{class:"kb-detail-jump",text:"組別オッズ",onclick:()=>kbJump(".formres")}) : null,
+      el("button", { class: "btn", title:"オッズを読み直す", disabled: n && n <= 5000 ? null : "", text: "オッズを読み直す", onclick: () => calcForm() })),
+    el("button", { class: "btn primary kb-add", disabled: n && n <= 5000 && !trialIssue ? null : "", text: "投票内容に追加",
+      onclick: () => {
+        // 更新の受信から描画までの間や、画面を開いたまま締切を越えた場合も追加直前に照合。
+        if (trialSelection || f.trial) {
+          if (S.form !== f || trialSelection !== f.trial || S.data?.race_id !== d.race_id || S.view !== "race" || f.view === "odds") return;
+          if (trialIssue || kbTrialIssue(kbLiveData(S.data),f)) { render(); return; }
+        }
+        kbAddLine(d, kbLineFromForm(f));
+      } })));
   const r = f.result;
   if (r?.loading) card.append(el("p", {}, el("span", { class: "spin" }), " 計算中"));
   else if (r?.error) card.append(el("p", { class: "meta", text: "計算できない: " + (r.reason || r.error) }));
@@ -1702,7 +2926,7 @@ function kbSheetView(d, f) {
 
 // 組んだ形のオッズの結果（組を変えると読む・「オッズを読み直す」）：組ごとのオッズ・的中確率・100円の払戻（金額はここでは入れない。入れるのは投票内容）。
 function formResult(d, f, r) {
-  const wrap = el("div", { class: "formres" });
+  const wrap = el("div", { class: "formres", tabindex:"-1" });
   const x = { type: r.type_name, combos: r.combos };
   const synth = kbSynth(r, (d.horses || []).length >= 8 ? 3 : 2);
   const horses = {}, wakuNames = {};
@@ -1741,8 +2965,9 @@ function kbOddsView(d, f) {
   const ms = runners.filter((h) => MARK_RANK[markOf(h)] != null && markOf(h) !== "消").sort((a, b) => MARK_RANK[markOf(a)] - MARK_RANK[markOf(b)] || byNum(a.umaban, b.umaban));
   if (!f.axis || !runners.some((h) => h.umaban === f.axis)) f.axis = ms[0]?.umaban || runners[0]?.umaban;
   const ax = f.axis, A = runners.find((h) => h.umaban === ax);
-  card.append(el("div", { class: "kb-chips" }, el("span", { class: "kb-lab", text: "軸" }),
-    ms.map((h) => el("button", { class: "kb-chip" + (ax === h.umaban ? " on" : ""), "aria-pressed": String(ax === h.umaban), text: `${markOf(h)} ${h.umaban} ${h.name}`,
+  card.append(el("div", { class: "kb-chips kb-axes" }, el("span", { class: "kb-lab", text: "軸" }),
+    ms.map((h) => el("button", { class: "kb-chip" + (ax === h.umaban ? " on" : ""), "aria-pressed": String(ax === h.umaban),
+      "aria-label": `${markOf(h)} ${h.umaban} ${h.name}を軸に`, text: `${markOf(h)} ${h.umaban}` + (isNarrow() ? "" : " " + h.name),
       onclick: () => { f.axis = h.umaban; render(); } })),
     el("select", { class: "kb-sel", "aria-label": "ほかの馬を軸に", onchange: (e) => { if (e.target.value) { f.axis = e.target.value; render(); } } },
       el("option", { value: "", text: "ほかの馬…" }), runners.map((h) => el("option", { value: h.umaban, selected: ax === h.umaban ? "" : null, text: `${h.umaban} ${h.name}` })))));
@@ -1764,8 +2989,9 @@ function kbOddsView(d, f) {
   const cell = (t, c) => {
     const cc = BET[t][2] ? c : [...c].sort(byNum), o = store.odds.get(kbKey(t, cc));
     const hit = fin && kbPay(d, t, cc) > 0;
-    return el("td", { class: "n" }, el("button", { class: "kb-oc" + (hit ? " hit" : ""), "aria-pressed": String(has(t, cc)), disabled: o?.odds ? null : "",
+    return el("td", { class: "n kb-odd-cell" }, el("button", { class: "kb-oc" + (hit ? " hit" : ""), "aria-pressed": String(has(t, cc)), disabled: o?.odds ? null : "",
       "aria-label": `${BET[t][0]} ${cc.join(BET[t][2] ? "→" : "-")}`, onclick: () => flip(t, cc) },
+      el("span",{class:"kb-odd-kind",text:t==="4" ? "馬連" : c[0]===ax ? "馬単 "+ax+"→"+c[1] : "馬単 "+c[0]+"→"+ax}),
       el("span", { text: o?.odds ? o.odds.toFixed(1) : "—" }), o?.ninki ? el("small", { text: `${o.ninki}番人気` }) : null));
   };
   const thr = el("tr", {}, el("th", { text: "相手" }), el("th", { class: "fm", text: "印" }), el("th", { text: "馬名" }), el("th", { class: "n", text: "単勝" }),
@@ -1782,7 +3008,14 @@ function kbOddsView(d, f) {
   }
   card.append(el("div", { class: "table-scroll" }, el("table", { class: "pp formt kb-od" }, el("thead", {}, thr), tb)));
   const n = f.picks.length;
-  card.append(el("div", { class: "bar formfoot kb-foot" }, el("b", { text: `選んだ組 ${n}点` }),
+  // 軸を替えても選択は残る。前の軸で選んだ組も、追加する前にここで外せる。
+  const picks = isNarrow() && n ? el("div", {class:"kb-picks", role:"group", "aria-label":"選択済みの組"},
+    f.picks.map(({t,c}) => {
+      const label = BET[t][0] + " " + c.join(BET[t][2] ? "→" : "−");
+      return el("button", {type:"button", text:label+" ×", "aria-label":label+"を外す", onclick:()=>flip(t,c)});
+    })) : null;
+  card.append(el("div", { class: "bar formfoot kb-foot", "data-empty":String(!n) }, el("b", { text: `選んだ組 ${n}点` }),
+    picks,
     kbUnitBox(f.unit, (v) => { f.unit = kbUnit(v); saveForm(f); render(); }, "1点"),
     el("span", { class: "kb-sum", text: `計 ${yen(n * f.unit * 100)}` }),
     el("button", { class: "btn primary kb-add", disabled: n ? null : "", text: "投票内容に追加", onclick: () => {
@@ -1800,9 +3033,22 @@ function kbOddsView(d, f) {
 }
 
 /* ---------- 投票内容 ---------- */
-function kbLineView(d, l, i, st, fin, store) {
-  const [name, size, ordered] = BET[l.t];
+// 組・行・合計で同じ判定を使う。返還が決まる組は該当券種の払戻表がなくても確定できる。
+function kbLineResult(d, l, fin) {
   const cs = kbExpand(kbShape(l));
+  const table = fin ? kbPayouts(d, l.t) : null;
+  const voids = fin ? cs.map(x => isWaku(l.t) ? kbWakuVoid(d, fin, x) : x.some(u => kbVoid(d, fin, u))) : [];
+  const pays = fin ? cs.map((x, j) => {
+    const amount = voids[j] ? 100 : kbPay(d, l.t, x, table);
+    return amount == null ? null : amount * l.u;
+  }) : [];
+  const payout = pays.includes(null) ? null : pays.reduce((sum, v) => sum + v, 0);
+  const hitPay = pays.reduce((sum, v, j) => sum + (voids[j] || v == null ? 0 : v), 0);
+  return { cs, voids, pays, payout, hitPay };
+}
+function kbLineView(d, l, i, st, fin, store, result) {
+  const [name, size, ordered] = BET[l.t];
+  const { cs, voids, pays, payout, hitPay } = result;
   const wk = isWaku(l.t), fw = wk && fin ? kbWakuFin(d, fin) : fin;   // 枠連は枠番・枠ごとの着
   const wkOf = (u) => (wk ? u : d.horses.find((h) => h.umaban === u)?.waku || 0), lab = (u) => (wk ? `${u}枠` : u);
   const chips = (us) => el("span", { class: "kb-pos" }, us.map((u) => el("span", { class: `wk kb-u wk${wkOf(u)}`, text: lab(u) })));
@@ -1821,15 +3067,12 @@ function kbLineView(d, l, i, st, fin, store) {
   else body = el("span", { class: "kb-pos" }, (ordered ? ["1着", "2着", "3着"] : wk ? ["1つ目", "2つ目"] : ["1頭目", "2頭目", "3頭目"]).slice(0, size).flatMap((t, k) => [pl(t), chips(c(k))]));
   const stake = cs.length * l.u * 100;
   const payOf = (t2, c2) => kbPay(d, t2, c2);
-  const voids = fin ? cs.map((x) => (wk ? kbWakuVoid(d, fin, x) : x.some((u) => kbVoid(d, fin, u)))) : [];
-  const pays = fin ? cs.map((x, j) => (voids[j] ? 100 : kbPay(d, l.t, x)) * l.u) : [];   // 返還はかけた額が戻る
-  const payout = pays.reduce((s, v) => s + v, 0);
-  const hitPay = pays.reduce((s, v, j) => s + (voids[j] ? 0 : v), 0);
   const save = (lines) => { kbSave(d, lines, st.extras); render(); };
   const setU = (v) => save(st.lines.map((x, j) => (j === i ? { ...x, u: kbUnit(v) } : x)));
   let badge = null;
   if (fin) {
-    if (hitPay > 0) badge = el("span", { class: "kb-stamp", text: "的中" });
+    if (payout == null) badge = el("span", { class: "kb-warn", text: "払戻確認待ち" });
+    else if (hitPay > 0) badge = el("span", { class: "kb-stamp", text: "的中" });
     else if (payout > 0) badge = el("span", { class: "kb-miss", text: "返還あり" });
     else {
       const notes = [...new Set(cs.map((x) => kbNear(l.t, x, fw, payOf)).filter(Boolean))].sort((a, b) => kbNearRank(a) - kbNearRank(b));
@@ -1837,13 +3080,13 @@ function kbLineView(d, l, i, st, fin, store) {
     }
   }
   const rows = el("div", { class: "kb-cl" });
-  cs.map((x, j) => ({ x, o: store.odds.get(kbKey(l.t, x)), pay: pays[j] || 0, vd: !!voids[j] }))
+  cs.map((x, j) => ({ x, o: store.odds.get(kbKey(l.t, x)), pay: fin ? pays[j] : 0, vd: !!voids[j] }))
     .sort((a, b) => (b.vd ? 0 : b.pay) - (a.vd ? 0 : a.pay) || (a.o?.odds ?? 9e9) - (b.o?.odds ?? 9e9))
     .forEach(({ x, o, pay, vd }) => {
       rows.append(el("span", { class: pay && !vd ? "kb-hitrow" : "" }, combo(x)),
         el("span", { class: "n meta", text: o?.odds ? `${o.odds.toFixed(1)}倍` : "オッズ未取得" }),
-        el("span", { class: "n" + (pay && !vd ? " kb-payb" : ""), text: fin ? (vd ? `返還 ${yen(pay)}` : pay ? yen(pay) : "—") : o?.odds ? yen(o.odds * l.u * 100) : "" }));
-      if (fin && !pay) { const nn = kbNear(l.t, x, fw, payOf); if (nn) rows.append(el("span", { class: "kb-cn", text: `惜しい：${nn}` })); }
+        el("span", { class: "n" + (pay && !vd ? " kb-payb" : ""), text: fin ? (vd ? `返還 ${yen(pay)}` : pay == null ? "確認待ち" : pay ? yen(pay) : "—") : o?.odds ? yen(o.odds * l.u * 100) : "" }));
+      if (fin && pay === 0) { const nn = kbNear(l.t, x, fw, payOf); if (nn) rows.append(el("span", { class: "kb-cn", text: `惜しい：${nn}` })); }
     });
   return el("div", { class: "kb-line" },
     el("div", { class: "kb-line-h" }, el("span", { class: "kb-ty", text: name }), el("span", { class: "kb-mo", text: size === 1 ? "" : KB_MODE_NAME[l.m] }),
@@ -1854,30 +3097,32 @@ function kbLineView(d, l, i, st, fin, store) {
       fin && payout ? el("b", { class: "kb-r kb-payb", text: `払戻 ${yen(payout)}` + (payout > hitPay ? `（返還 ${yen(payout - hitPay)}を含む）` : "") }) : el("b", { class: "kb-r", text: `計 ${yen(stake)}` })),
     el("details", { class: "kb-cmb" }, el("summary", { text: `組ごと（${cs.length}点・オッズ・${fin ? "払戻" : "この金額での払戻"}）` }), rows));
 }
-function kbCartPanel(d) {
-  const st = kbState(d), fin = kbFinish(d), store = kbOddsFor(d.race_id);
-  const card = el("div", { class: "kb-card kb-cart" });
-  card.append(el("div", { class: "kb-cart-h" }, el("b", { text: "投票内容" }),
+function kbCartPanel(d, st = kbState(d)) {
+  const fin = kbFinish(d), store = kbOddsFor(d.race_id);
+  const card = el("div", { class: "kb-card kb-cart", tabindex:"-1" });
+  card.append(el("div", { class: "kb-cart-h" },
+    isNarrow() ? el("button",{class:"kb-back",text:"‹ 買い目", "aria-label":"買い目に戻る", onclick:()=>kbJump(".formp")}) : null,
+    el("b", { text: "投票内容" }),
     el("span", { class: "meta", text: st.lines.length ? `${st.lines.length}行` : "ここに入れた買い目だけを数える" }),
     st.lines.length ? el("button", { class: "kb-x", text: "全部消す", onclick: () => {
       if (confirm("このレースの投票内容を全部消しますか？（「買った」の記録は残ります）")) { kbSave(d, [], st.extras); render(); } } }) : null));
   if (st.rebuilt && st.lines.length) card.append(el("p", { class: "kb-note", text: "投票シートの金額が別の画面で変わっていたので、シートから行を作り直しました（金額はシートのまま）。" }));
   if (S.kbNote?.race_id === d.race_id) card.append(el("p", { class: "kb-warn", text: S.kbNote.msg }));
-  if (!st.lines.length) card.append(el("p", { class: "empty", text: "まだありません。左（上）で組んで「投票内容に追加」。" }));
+  if (!st.lines.length) card.append(el("p", { class: "empty", text: "「投票内容に追加」を押すと、ここで組ごとの金額を確認できます。" }));
   let pts = 0, stake = 0, payout = 0;
   st.lines.forEach((l, i) => {
-    const cs = kbExpand(kbShape(l));
-    pts += cs.length; stake += cs.length * l.u * 100;
-    if (fin) payout += cs.reduce((s, x) => s + (x.some((u) => kbVoid(d, fin, u)) ? 100 : kbPay(d, l.t, x)) * l.u, 0);   // 返還を含む（収支と同じ）
-    card.append(kbLineView(d, l, i, st, fin, store));
+    const result = kbLineResult(d, l, fin);
+    pts += result.cs.length; stake += result.cs.length * l.u * 100;
+    payout = payout == null || result.payout == null ? null : payout + result.payout;
+    card.append(kbLineView(d, l, i, st, fin, store, result));
   });
   const extra = Object.entries(st.extras);
   if (extra.length) card.append(el("p", { class: "meta", text: "行にできない組（シートのまま）：" + extra.map(([id, v]) => `${id.replace(":", " ")} ${yen(v * 100)}`).join("・") }));
   if (st.lines.length) {
-    const net = payout - stake;
+    const net = payout == null ? null : payout - stake;
     card.append(el("div", { class: "kb-cart-sum" }, el("span", { text: "合計" }), el("b", { text: `${pts}点` }), el("b", { text: yen(stake) }),
-      fin ? el("span", { text: "払戻" }) : null, fin ? el("b", { text: yen(payout) }) : null,
-      fin ? el("span", { text: "差し引き" }) : null, fin ? el("b", { class: net > 0 ? "plus" : net < 0 ? "minus" : "", text: signedYen(net) }) : null));
+      fin ? el("span", { text: "払戻" }) : null, fin ? el("b", { text: payout == null ? "確認待ち" : yen(payout) }) : null,
+      fin && net != null ? el("span", { text: "差し引き" }) : null, fin && net != null ? el("b", { class: net > 0 ? "plus" : net < 0 ? "minus" : "", text: signedYen(net) }) : null));
     // オッズのない組は、開くと読む（kbAuto、2026-11-27）。このボタンは最新に読み直すとき。
     card.append(el("div", { class: "bar" }, el("button", { class: "btn", text: "投票内容のオッズを読み直す", onclick: async (ev) => {
       if (ev?.currentTarget) ev.currentTarget.disabled = true;
@@ -1887,8 +3132,9 @@ function kbCartPanel(d) {
     } }), S.kbCartErr?.race_id === d.race_id ? el("span", { class: "meta", text: "読めない: " + S.kbCartErr.msg }) : null));
   }
   if (st.lines.length) card.append(jraBuyBox(d, st.lines, fin));   // JRAネット投票へ（2026-12-05。スマッピーのQRの欄は出さない）
-  card.append(el("p", { class: "meta", text: `金額は${US.on ? "Macのファイルに保存し（ほかのブラウザやiPhoneアプリでも同じ金額）" : "このブラウザにだけ保存し"}、投票はしません。アプリからは金額を提案しません。` }));
+  card.append(el("p", { class: "meta", text: `金額は${US.on ? "Macのファイルに保存し（ほかのブラウザやiPhoneアプリでも同じ金額）" : "このブラウザにだけ保存し"}、投票はしません。購入前に組と合計金額を確認してください。` }));
   card.append(boughtBox(d));   // 「買った」の記録（収支に使う。2026-11-21）
+  card.append(el("button",{class:"kb-back",text:"買い目に戻る",onclick:()=>kbJump(".formp")}));
   return card;
 }
 
@@ -2052,7 +3298,7 @@ function smappyBox(d, lines, fin) {
 }
 
 // 投票シートの金額（100円単位）。レースごとに Mac のファイルへ保存する（読めないときはこのブラウザだけ。2026-11-21）。
-// アプリからは金額を提案しない。2026-11-22 から、画面では投票内容の行から作る（setUnits は組を直接変えるときの道具）。
+// GⅠの配分案は本人の操作で空のシートにだけ転記できる。画面では投票内容の行から作る（setUnits は組を直接変えるときの道具）。
 const sheetKey = (raceId) => `sheet:${raceId}`;
 function getSheet(raceId) {
   const sheet = usRead(sheetKey(raceId));
@@ -2082,8 +3328,26 @@ function getBought(raceId) {
   const b = usRead(boughtKey(raceId));
   return b && b.bets && typeof b.bets === "object" ? b : null;
 }
-const sheetBets = (sheet) => Object.fromEntries(Object.entries(sheet || {})
-  .filter(([id, v]) => BET_ID.test(id) && Number.isInteger(v) && v > 0));
+// 0口は未選択。ほかは全組が登録できる場合だけ写す。一部だけを収支に残さない。
+function sheetBets(sheet, horses = []) {
+  const bets = {};
+  const numbers = new Set(horses.filter(h => h.umaban).map(h => String(h.umaban)));
+  const frames = horses.filter(h => h.waku).map(h => String(h.waku));
+  for (const [id, v] of Object.entries(sheet || {})) {
+    if (v === 0) continue;
+    if (!BET_ID.test(id) || !Number.isInteger(v) || v < 1 || v > 99999) return null;
+    const [name, combo] = id.split(":"), nums = combo.split("-"), type = BET_CODE[name];
+    const waku = isWaku(type);
+    if (nums.length !== BET[type][1] || nums.some(n => !/^[1-9]\d?$/.test(n) || +n > (waku ? 8 : 18))) return null;
+    // 取消・除外前に買った組も記録できるよう出走取消馬を含めて確認する。
+    if (waku) {
+      const need = nums[0] === nums[1] ? 2 : 1;
+      if (frames.length && nums.some(n => frames.filter(w => w === n).length < need)) return null;
+    } else if (new Set(nums).size !== nums.length || (numbers.size && nums.some(n => !numbers.has(n)))) return null;
+    bets[id] = v;
+  }
+  return bets;
+}
 const betsYen = (bets) => Object.values(bets || {}).reduce((s, v) => s + v * 100, 0);
 const signedYen = (v) => (v > 0 ? "+" : v < 0 ? "−" : "±") + yen(Math.abs(v));
 function fmtAt(iso) {
@@ -2100,24 +3364,56 @@ function pnlDayLabel(date) {   // "2026-11-21" → "11/21（土）"
   return `${+m[2]}/${+m[3]}（${w}）`;
 }
 
+function boughtUnsynced(id) {
+  return !US.on || (id ? boughtKey(id) in US.pending : Object.keys(US.pending).some(k => k.startsWith("bought:")));
+}
+function refreshBoughtSync() {
+  if (S.view === "pnl" && PN.data && PN.unsynced && !boughtUnsynced()) showPnl();
+  if (S.view === "race" && S.data && !boughtUnsynced(S.data.race_id))
+    $("#bought-sync")?.closest?.(".bought")?.replaceWith(boughtBox(S.data));
+}
+// レースごとの合計を照合。「記録し直す」場合も同一レースの旧記録を足さない。
+function budgetCheck(d, sheet) {
+  const limit = d.g1_budget;
+  if (!Number.isSafeInteger(limit) || limit <= 0) return null;
+  const left = limit - betsYen(sheet);
+  return el("p", {class:left < 0 ? "kb-warn" : "meta", role:"status",
+    text:"GⅠ 1レースの予算 "+yen(limit)+"　"+(left < 0 ? yen(-left)+"超過" :
+      left ? "予算まで "+yen(left) : "予算と同額")});
+}
+
 function boughtBox(d) {
-  const sheet = sheetBets(getSheet(d.race_id));
+  const readBets = () => sheetBets(getSheet(d.race_id), d.horses);
+  const sheet = readBets();
   const rec = getBought(d.race_id);
   const meta = S.races.find((r) => r.race_id === d.race_id) || {};
   const day = /^\d{8}$/.test(S.date || "") ? `${S.date.slice(0, 4)}-${S.date.slice(4, 6)}-${S.date.slice(6, 8)}` : "";
   const venue = (meta.kaisai || "").replace(/^\d+回|\d+日目/g, "");   // 「4回京都10日目」→「京都」（レースの帯と同じ）
   const label = [venue && meta.R ? `${venue}${meta.R}` : "", d.race_name || meta.name || ""].filter(Boolean).join(" ");
-  const n = Object.keys(sheet).length;
-  const save = () => { usWrite(boughtKey(d.race_id), { at: new Date().toISOString(), date: day, label, bets: sheet }); render(); };
+  const n = Object.keys(sheet || {}).length;
+  const changed = () => usCanon(getBought(d.race_id)) !== usCanon(rec);
+  const save = () => {
+    if (!n || changed() || usCanon(readBets()) !== usCanon(sheet)) return render();
+    usWrite(boughtKey(d.race_id), { at: new Date().toISOString(), date: day, label, bets: sheet });
+    render();
+  };
   const box = el("div", { class: "bought" + (rec ? " done" : "") });
+  const unsynced = boughtUnsynced(d.race_id);
+  if (sheet && !d.result) {
+    const budget = budgetCheck(d, sheet);
+    if (budget) box.append(budget);
+  }
+  if (unsynced && (rec || boughtKey(d.race_id) in US.pending)) box.append(el("p", { id: "bought-sync", class: "kb-warn",
+    text: "購入記録がMacと未同期です。収支に反映されていない場合があります。" }));
+  if (!sheet) box.append(el("p", { class: "kb-warn", text: "登録できない買い目があります。全組の番号と口数（1組1〜99,999口）を確認してください。購入記録は変更していません。" }));
   if (!rec) {
     box.append(
       el("button", { class: "btn primary", disabled: n ? null : "", onclick: save,
-        text: n ? `買った（${n}点 ${yen(betsYen(sheet))}を収支に記録）` : "買った（シートに金額を入れると押せます）" }),
+        text: !sheet ? "買った（シートを確認してください）" : n ? `買った（${n}点 ${yen(betsYen(sheet))}を収支に記録）` : "買った（シートに金額を入れると押せます）" }),
       el("span", { class: "meta", text: "実際に買ったときだけ押す。押した時点のシートを記録し、結果が出たら「収支」に払戻と差し引きが出ます。" }));
     return box;
   }
-  box.append(el("div", {}, el("b", { text: `収支に記録済み ${Object.keys(rec.bets).length}点 ${yen(betsYen(rec.bets))}` }),
+  box.append(el("div", {}, el("b", { text: `${unsynced ? "端末での記録" : "収支に記録済み"} ${Object.keys(rec.bets).length}点 ${yen(betsYen(rec.bets))}` }),
     el("span", { class: "meta", text: ` ${fmtAt(rec.at)}に記録` })));
   const tools = el("div", { class: "bar" });
   if (n && usCanon(rec.bets) !== usCanon(sheet))
@@ -2125,33 +3421,41 @@ function boughtBox(d) {
   tools.append(
     el("button", { class: "btn", text: "収支を見る", onclick: () => showPnl() }),
     el("button", { class: "btn", text: "記録を消す", onclick: () => {
+      if (changed()) return render();
       if (confirm("このレースの「買った」の記録を消しますか？（投票シートの金額は残ります）")) { usWrite(boughtKey(d.race_id), null); render(); }
     } }));
   box.append(tools);
   return box;
 }
 
-const PN = { data: null, period: "all", open: new Set(), version: 0 };
+const PN = { data: null, period: "all", open: new Set(), version: 0, unsynced: false };
 async function showPnl() {
   S.view = "pnl";
+  PN.data = null;
   ++selectionVersion;
   const version = ++PN.version;
   renderTabs();
   $("#main").replaceChildren(el("p", { class: "empty" }, el("span", { class: "spin" }), " 読み込み中"));
   try {
     // まだ Mac に届いていない「買った」があれば先に送る（収支は Mac のファイルから計算する）。送信中なら終わるまで少し待つ
+    if (!US.on) await usLoad();
     for (let i = 0; i < 30 && US.on && (US.posting || Object.keys(US.pending).length); i++) {
       if (US.posting) { await new Promise((ok) => setTimeout(ok, 100)); continue; }
       await usFlush();
       break;   // 送れなければ（つながらないなど）そこでやめて、Mac にある分で計算する
     }
+    const unsynced = boughtUnsynced();
     const j = await api("/api/pnl");
     if (version !== PN.version || S.view !== "pnl") return;
+    if (unsynced && !boughtUnsynced()) return showPnl();   // 取得中に送信完了したら確定分でもう一度読む
+    PN.unsynced = boughtUnsynced();
     PN.data = j;
     renderPnl();
   } catch (e) {
-    if (version !== PN.version) return;
-    $("#main").replaceChildren(el("p", { class: "empty", text: "収支を読めない: " + e.message }), pnlBack());
+    if (version !== PN.version || S.view !== "pnl") return;
+    const sync = boughtUnsynced() ? "購入記録がMacと未同期です。" : "";
+    $("#main").replaceChildren(el("p", { class: "empty", text: sync + "収支を読み込めませんでした。" + e.message }),
+      el("button", { class: "btn", text: "再読み込み", onclick: showPnl }), pnlBack());
   }
 }
 function pnlBack() {
@@ -2168,11 +3472,64 @@ function pnlInPeriod(date, period) {
 function pnlTotals(races) {
   const done = races.filter((r) => r.status === "settled");
   const stake = done.reduce((s, r) => s + r.stake, 0), payout = done.reduce((s, r) => s + r.payout, 0);
+  // 旧サーバーで返還額が付いていない場合も、精算済みレースの明細から復元する。
+  const refunds = done.map(r => r.refund ?? (r.bets || []).reduce((s, b) => s + (b.status === "refund" ? b.stake : 0), 0));
+  const refund = refunds.reduce((s, n) => s + n, 0);
+  const effectiveStake = stake - refund, effectivePayout = payout - refund;
   return { races: done.length, hit: done.filter((r) => r.hit).length, stake, payout, net: payout - stake,
+    refund, effectiveStake, effectivePayout, effectiveRate: effectiveStake ? effectivePayout / effectiveStake : null,
+    effectiveRaces: done.filter((r, i) => r.stake > refunds[i]).length,
     rate: stake ? payout / stake : null, pending: races.length - done.length,
     pendingStake: races.filter((r) => r.status !== "settled").reduce((s, r) => s + r.stake, 0) };
 }
+function pnlByKind(races) {
+  // 期間の絞り込み後に再集計する。複数の組が当たっても同じレース・券種は1的中。
+  const groups = new Map();
+  for (const r of races) {
+    if (r.status !== "settled") continue;
+    const rows = new Map();
+    for (const b of r.bets || []) {
+      if (!rows.has(b.kind)) rows.set(b.kind, { status: "settled", hit: false, stake: 0, payout: 0, refund: 0 });
+      const row = rows.get(b.kind);
+      row.stake += b.stake;
+      row.payout += b.payout;
+      if (b.status === "refund") row.refund += b.stake;
+      if (b.status === "hit") row.hit = true;
+    }
+    for (const [kind, row] of rows) {
+      if (!groups.has(kind)) groups.set(kind, []);
+      groups.get(kind).push(row);
+    }
+  }
+  return Array.from(groups, ([kind, rows]) => [kind, pnlTotals(rows)]).sort(([a], [b]) => BET_CODE[a] - BET_CODE[b]);
+}
+const pnlRate = rate => rate == null ? "—" : (rate * 100).toFixed(1) + "%";
+function pnlKindTable(groups) {
+  const row = (tag, cells) => el("tr", {}, cells.map((text, i) => el(tag, { class: i ? "n" : "", text })));
+  return el("div", { class: "table-scroll" }, el("table", { class: "pp", "aria-label": "券種別収支" },
+    el("thead", {}, row("th", ["券種", "実質回収率", "差し引き", "的中 / 実質購入R", "実質購入", "実質払戻", "返還", "回収率"])),
+    el("tbody", {}, groups.map(([kind, t]) => row("td", [kind, pnlRate(t.effectiveRate), signedYen(t.net),
+      t.effectiveRaces ? `${t.hit} / ${t.effectiveRaces}` : "—", yen(t.effectiveStake), yen(t.effectivePayout), yen(t.refund), pnlRate(t.rate)])))));
+}
 const BET_STATUS = { hit: "的中", miss: "外れ", refund: "返還", pending: "結果待ち" };
+// GⅠ実績は全期間。下の全レース集計で期間を変えても1レースの予算は変わらない。
+function pnlBankroll(b) {
+  const amount = (label, value) => el("div", {}, el("span", {text: label}), el("b", {text: value}));
+  const panel = el("section", { class:"pnl-bank", "aria-label":"GⅠの予算と実績" },
+    el("div", { class:"pnl-bank-top" },
+      amount("GⅠ 1レースの予算", yen(b.per_race)),
+      amount(b.year+"年のGⅠ確定損益", signedYen(b.annual_net))),
+    el("div", { class:"pnl-bank-flow" },
+      amount("累計購入", yen(b.stake)), amount("払戻・返還", yen(b.payout)),
+      amount("結果待ち", yen(b.pending_stake)), amount("通算確定損益", signedYen(b.net))),
+    el("p", {text:b.from_date+"以降のJRA平地GⅠのみ。確定"+b.settled_races+"レース、返還"+yen(b.refund)+"。結果待ちの購入分は確定損益から除外。"}),
+    el("p", {text:"年間の純益目標は"+yen(b.annual_target)+"。払戻は通算し、次の予算は固定です。"}));
+  if (b.over_budget) panel.append(el("p", {class:"pnl-bank-short",role:"status",
+    text:"予算を超えた購入が"+b.over_budget+"レースあります。実際の記録額で集計しています。"}));
+  if (b.unverified) panel.append(el("p", {class:"pnl-bank-short",role:"status",
+    text:"日付・金額・格付けを確認できない"+b.unverified+"件はGⅠ集計から除外しました。"}));
+  return panel;
+}
 function renderPnl() {
   const j = PN.data || { races: [] };
   const races = (j.races || []).filter((r) => pnlInPeriod(r.date, PN.period));
@@ -2182,18 +3539,28 @@ function renderPnl() {
   const sec = el("section", { class: "pnl" });
   sec.append(el("div", { class: "pnl-head" }, el("h2", { text: "収支" }),
     el("span", { class: "meta", text: "「買った」で記録した馬券の使った額・払戻・差し引き" })));
+  if (PN.unsynced) sec.append(el("div", { class: "kb-warn", role: "status" },
+    el("p", { text: "購入記録がMacと未同期です。Macに届いた記録だけを集計しています。" }),
+    el("button", { class: "btn", text: "同期して再読み込み", onclick: showPnl })));
+  else if (j.bankroll?.mode==="g1_per_race") {
+    sec.append(pnlBankroll(j.bankroll), el("h3",{text:"全レースの収支"}));
+  }
   sec.append(el("div", { class: "pnl-period", role: "tablist" }, ...[["all", "すべて"], ["month", "今月"], ["last", "先月"]].map(([k, lab]) =>
     el("button", { class: "chipbtn" + (PN.period === k ? " on" : ""), "aria-selected": String(PN.period === k),
       onclick: () => { PN.period = k; renderPnl(); }, text: lab }))));
+  const card = (label, value) => el("div", { class: "pnl-card" }, el("span", { text: label }), el("b", { text: value }));
   sec.append(el("div", { class: "pnl-cards" },
     el("div", { class: "pnl-card big " + (t.net > 0 ? "plus" : t.net < 0 ? "minus" : "") },
       el("span", { text: "差し引き" }), el("b", { text: t.races ? signedYen(t.net) : "—" })),
-    el("div", { class: "pnl-card" }, el("span", { text: "使った額" }), el("b", { text: yen(t.stake) })),
-    el("div", { class: "pnl-card" }, el("span", { text: "払戻" }), el("b", { text: yen(t.payout) })),
-    el("div", { class: "pnl-card" }, el("span", { text: "回収率" }), el("b", { text: t.rate == null ? "—" : `${Math.round(t.rate * 100)}%` })),
-    el("div", { class: "pnl-card" }, el("span", { text: "的中" }), el("b", { text: `${t.hit} / ${t.races}レース` }))));
+    card("回収率", t.rate == null ? "—" : `${Math.round(t.rate * 100)}%`), card("実質回収率", pnlRate(t.effectiveRate)),
+    card("的中", `${t.hit} / ${t.races}レース`), card("返還額", yen(t.refund)),
+    card("使った額", yen(t.stake)), card("払戻", yen(t.payout)),
+    card("実質購入", yen(t.effectiveStake)), card("実質払戻", yen(t.effectivePayout))));
+  if (t.races) sec.append(el("p", { class: "meta", text: "実質回収率は購入額と払戻の両方から返還額を引いて計算します。全額返還のときは「—」です。" }));
   if (t.pending) sec.append(el("p", { class: "meta", text: `結果待ち ${t.pending}レース（${yen(t.pendingStake)}）は合計に入れていません。そのレースを開くと結果を読み込みます。` }));
-  if (!races.length) {
+  const groups = pnlByKind(races);
+  if (groups.length) sec.append(el("h3", { text: "券種別収支" }), pnlKindTable(groups));
+  if (!races.length && !PN.unsynced) {
     sec.append(el("p", { class: "empty", text: (j.races || []).length ? "この期間の記録はありません。"
       : "まだ記録がありません。レースの「買い目を組む」で金額を入れ、実際に買ったら「買った」を押すと、ここに収支が出ます。" }));
   }
@@ -2203,8 +3570,11 @@ function renderPnl() {
     const dt = pnlTotals(rs);
     const day = el("div", { class: "pnl-day" });
     day.append(el("div", { class: "pnl-dayhead" }, el("b", { text: pnlDayLabel(date) }),
-      el("span", { class: "meta", text: `${rs.length}レース・使った${yen(dt.stake + dt.pendingStake)}` }),
+      el("span", { class: "meta", text: dt.pending ? `精算済み${dt.races}レース・使った${yen(dt.stake)}（結果待ち${yen(dt.pendingStake)}を除く）`
+        : `${dt.races}レース・使った${yen(dt.stake)}` }),
       el("b", { class: "pnl-net " + (dt.net > 0 ? "plus" : dt.net < 0 ? "minus" : ""), text: dt.races ? signedYen(dt.net) : "結果待ち" })));
+    if (dt.races) day.append(el("div", { class: "pnl-bets meta",
+      text: `回収率 ${pnlRate(dt.rate)}・実質回収率 ${pnlRate(dt.effectiveRate)}・返還 ${yen(dt.refund)}` }));
     for (const r of rs) {
       const open = PN.open.has(r.race_id);
       const row = el("button", { class: "pnl-race" + (open ? " open" : ""), "aria-expanded": String(open),
@@ -2303,13 +3673,16 @@ async function lockDay(button) {
     if (r.error) throw new Error(r.reason || r.error);
     const reasons = {};
     for (const s of r.skipped || []) reasons[s.reason] = (reasons[s.reason] || 0) + 1;
+    if (S.date!==date) return;
     S.lockNote = `${ymd(date)} の予想を保存：${r.n_races}レース` +
       (r.races.length ? `（${r.races.map((x) => `${x.R} ${x.race_name}`).join("、")}）` : "") +
       (Object.keys(reasons).length ? `。保存しなかったレース：${Object.entries(reasons).map(([k, v]) => `${k} ${v}件`).join("／")}` : "");
+    if (r.comparison) S.lockNote += "。"+(r.comparison.error ||
+      "当日比較に "+r.comparison.n_races+"R を追加。すでに固定した組はそのままです。");
   } catch (e) {
-    S.lockNote = "保存できない: " + e.message;
+    if (S.date===date) S.lockNote = "保存できない: " + e.message;
   }
-  render();
+  if (S.date===date && S.view==="race" && S.data) render();
 }
 
 const MARK_ORDER = ["◎", "○", "▲", "△", "☆", "✓", "消", "印なし"];
@@ -2330,19 +3703,278 @@ function scoreTable(table) {
     thead(["印", "頭数", "3着内", "市場の見込み", "z", "勝利", "市場の見込み", "z"], [1, 2, 3, 4, 5, 6, 7]), tb));
 }
 
+// 同じ競走について、当日最初の記録と発走前最後の保存を混ぜない。
+function fixedRaceDetail(x) {
+  const title = x.time+"　"+x.venue+x.R+"R　"+x.name;
+  const text = x.status==="settled" ? (x.matched ? "一致見送り" : "精算済み") : x.reason;
+  const card = el("details",{class:"trial-race"},
+    el("summary",{},el("span",{text:title}), el("span",{text})));
+  const original = ({none:"記録なし", selected:"馬連2点", pass:"見送り", invalid:"照合保留"})[x.manual] || "記録なし";
+  const time = s => s ? fmtTime(s).slice(-5) : "時刻不明";
+  card.append(el("p",{class:"meta",text:"単勝 "+time(x.odds_at)+"　固定 "+time(x.locked_at)+"　産駒MD朝版 "+original}));
+  if (x.status!=="settled") return card;
+  const p = x.plan, [a,b] = p.mixed, f = p.favorite;
+  const finish = Object.entries(x.finish).filter(([,v])=>v.length).map(([k,v])=>k+"着 "+v.join("・")).join("　");
+  card.append(el("p",{text:"確定　"+finish+"（馬番）"}));
+  const names = [["exacta","本線 "+p.picks.join("・")+"→"+f]];
+  if (x.manual_tickets?.length) names.unshift(["md_plan","朝版 "+x.manual_tickets.map(c=>c.join("−")).join("・")]);
+  if (x.matched) {
+    card.append(el("p",{class:"meta",text:"評価と人気がともに"+f+"番を1位としたため選別案は見送り。下表の本線は見送らなかった場合の試算です。"}));
+  } else {
+    names.push(["select_quinella","馬連 "+f+"−"+a+"・"+b],["select_exacta","馬単 "+a+"・"+b+"→"+f],
+      ["select_trio","3連複 "+p.mixed.concat(f).sort(byNum).join("−")],["select_trifecta","3連単 "+f+"→"+a+"⇄"+b],["select_box","3連単BOX 6点"]);
+  }
+  const body = el("tbody");
+  for (const [key, name] of names) {
+    const v = x.returns[key];
+    const label = !v ? "照合保留" : !v.stake ? "全額返還" : v.payout>0 ? "的中" : "外れ";
+    body.append(el("tr",{},el("td",{text:name}),[label,v?signedYen(v.payout-v.stake):"—",v?yen(v.stake):"—",v?yen(v.payout):"—",v?yen(v.refund):"—"]
+      .map(t=>el("td",{class:"n",text:t}))));
+  }
+  card.append(el("div",{class:"table-scroll"},el("table",{class:"pp returns"},thead(["試算","結果","収支","実質購入","払戻","返還"],[1,2,3,4,5]),body)));
+  return card;
+}
+
+function fixedComparisonPanel(morning, table, grid) {
+  const dates=[...morning.dates].reverse();
+  const box=el("section",{class:"trial-review"}), picker=el("select",{"aria-label":"固定記録の開催日"});
+  const pane=el("div");
+  const renderDay=day=>{
+    const block=morning.by_day?.[day] || morning, all=block.all, md=block.manual;
+    const list=(morning.details||[]).filter(x=>x.date===day);
+    const settled=list.filter(x=>x.status==="settled"), unrun=list.filter(x=>x.reason==="発走前");
+    const bars=el("div",{class:"trial-stats"});
+    const progress=el("p",{class:"trial-progress"},
+      el("span",{text:(day||"")+"　"+all.races+" / "+block.saved+"R 精算済み"}));
+    if (list.length) progress.append(el("span",{text:"結果待ち・保留 "+(list.length-settled.length-unrun.length)+"R　発走前 "+unrun.length+"R"}));
+    pane.replaceChildren(progress);
+    for (const [key, name] of [["manual","産駒MD朝版"],["exacta","本線の馬単"],["select_quinella","選別の馬連"]]) {
+      const s=key==="manual"?md?.stats:all.strategies?.[key];
+      if (!s || (key==="manual" && !(md.selected+md.passes))) continue;
+      bars.append(el("div",{},el("span",{text:name}),el("strong",{text:s.stake?s.roi.toFixed(1)+"%":"—"}),
+        el("b",{text:s.stake?signedYen(s.payout-s.stake):"—"}),
+        el("span",{text:s.stake?s.hits+"的中 / "+s.races+"R":"精算待ち"})));
+    }
+    if (bars.children.length) pane.append(bars,el("p",{class:"meta",text:"各100円で試算した回収率・収支・的中数。実購入は「収支」で確認できます。"}));
+    if (md && (md.selected+md.passes+md.invalid)) pane.append(el("p",{class:"meta",text:"保存した産駒MD朝版は馬連 "+md.selected+"R、見送り "+md.passes+"R、精算待ち "+md.pending+"R。"+
+      (md.invalid ? "照合できない原本 "+md.invalid+"R。" : "")}));
+    pane.append(el("p",{class:"meta",text:"選別案は評価と人気の1位が一致したレースを除きます。一致見送り "+block.matched+
+      "R。各案は独立した試算で、通常の保存・購入記録とは別集計です。"}));
+    if (all.races) {
+      const comp=el("details",{class:"trial-more"},el("summary",{text:"券種別の回収率・連敗・MD補正を見る"}));
+      if (md?.selected && md.pending<md.selected) comp.append(grid(md,[["stats","産駒MD朝版 馬連"]]));
+      comp.append(table(all));
+      pane.append(comp);
+    }
+    if (list.length) {
+      const raceList=el("details",{class:"trial-more"},el("summary",{text:"レースごとの着順・組み合わせ・払戻"}));
+      const filter=el("select",{"aria-label":"レースの絞り込み"});
+      const results=el("div");
+      const filters=[["全レース",()=>true],["精算済み",x=>x.status==="settled"],["一致見送り",x=>x.matched],
+        ["MD朝版の馬連",x=>x.manual==="selected"],["結果待ち・保留",x=>x.status!=="settled" && x.reason!=="発走前"]];
+      for(const [i,[label,fn]] of filters.entries()) filter.append(el("option",{value:String(i),text:label+"　"+list.filter(fn).length+"R"}));
+      const show=i=>results.replaceChildren(...list.filter(filters[i][1]).map(fixedRaceDetail));
+      filter.addEventListener("change",()=>show(Number(filter.value)));
+      show(0);
+      raceList.append(filter,results);
+      pane.append(raceList);
+    }
+  };
+  const header=el("div",{class:"trial-head"},el("h4",{text:"当日最初の固定記録"}));
+  if (dates.length>1 && morning.by_day) {
+    for(const d of dates)picker.append(el("option",{value:d,text:d}));
+    picker.addEventListener("change",()=>renderDay(picker.value));
+    header.append(picker);
+  }
+  box.append(header,pane);
+  renderDay(dates[0]);
+  if (dates.length>1 && morning.all.races) box.append(el("details",{class:"trial-more"},
+    el("summary",{text:"固定記録の通算 "+morning.all.races+"R"}),table(morning.all)));
+  return box;
+}
+
+function ticketReturnPanel(data, morning) {
+  const section = el("section", {class:"reference-panel"}, el("h3", {text:"血統エンジンの回収率（発走前の記録から試算）"}));
+  const labels = [["exacta","本線の馬単"], ["quinella","同じ2組の馬連"], ["market_quinella","馬連 1番人気－2・3番人気"],
+    ["skip_agree","馬単・一致見送り"], ["switch_agree","一致時は馬連"],
+    ["mixed_quinella","相手を分ける馬連"], ["select_quinella","選別 馬連2点"], ["select_exacta","選別 馬単2点"],
+    ["select_trio","選別 3連複1点"], ["select_trifecta","選別 3連単2点"], ["select_box","選別 3連単BOX6点"]];
+  const pct = v => Number.isFinite(v) ? v.toFixed(1) + "%" : "—";
+  const grid = (stats, names) => {
+    const tb = el("tbody");
+    for (const [key, name] of names) {
+      const s = stats[key];
+      if (!s) continue;
+      tb.append(el("tr", {}, el("td", {text:name}),
+        [pct(s.roi), s.hits + " / " + s.races, yen(s.payout - s.stake),
+          s.max_losing_streak == null || !s.races ? "—" : s.max_losing_streak + "回",
+          s.max_drawdown == null || !s.races ? "—" : yen(s.max_drawdown),
+          s.days ? s.losing_days + " / " + s.days : "—", pct(s.roi_without_max),
+          yen(s.stake), yen(s.payout), yen(s.refund)].map(text => el("td", {class:"n", text}))));
+    }
+    return el("div", {class:"table-scroll", tabindex:"0"}, el("table", {class:"pp returns"},
+      thead(["買い方","回収率","的中 / 対象R","収支","最大連敗","最大下落","赤字 / 参加日","最大払戻なし","実質購入","払戻","返還"], [1,2,3,4,5,6,7,8,9,10]), tb));
+  };
+  const table = period => {
+    const box = el("div", {}, grid(period.strategies, labels));
+    const missing = Object.entries(period.triple_missing || {});
+    if (missing.length) box.append(el("p", {class:"meta", text:"着順・払戻を確認できず券種ごとに除外　" +
+      missing.map(([k,n]) => k+" "+n+"R").join(" ・ ")}));
+    const md = period.md, ef = period.effects;
+    if (period.avoided && period.matched) {
+      const a=period.avoided.exacta;
+      const delta=a.stake-a.payout;
+      box.append(el("details",{},el("summary",{text:"一致した"+period.matched+"Rを見送った効果　馬単 "+signedYen(delta)}),
+        el("p",{class:"meta",text:"見送った場合に節約した購入額から、逃した払戻を引いた金額です。表は見送らずに続けた場合の試算です。"}),
+        grid(period.avoided,[["exacta","本線の馬単"],["mixed_quinella","相手を分けた馬連"]])));
+    }
+    if (md?.paired) box.append(el("details", {}, el("summary", {text:"MDを距離別に替えた馬単　同じ"+md.paired+"Rで相手が変わったのは"+md.changed+"R"}),
+      el("p", {class:"meta", text:"新馬を除き、全馬の両方の点を発走前に保存したレースだけで比較。産駒の条件別の目安を、同じ路面の距離帯の実績を調整した値に替えました。"}),
+      grid(md,[["current","現行MD"],["distance","距離別MD試算"]])));
+    if (ef?.paired) box.append(el("details", {}, el("summary", {text:"MDの寄与を分けて比較　馬単 "+ef.paired+"R"}),
+      el("p", {class:"meta", text:"新馬以外で相手が変わったのは産駒の条件補正で"+ef.sire_changed+"R、さらに騎手補正で"+ef.jockey_changed+"R。"}),
+      grid(ef,[["plain","両補正なし"],["sire","産駒の条件補正まで"],["exacta","現行・騎手補正込み"]])));
+    return box;
+  };
+  if (morning?.invalid) section.append(el("p", {class:"kb-warn", text:"当日比較の保存条件を確認できない "+morning.invalid+"件を除外しました。"}));
+  if (morning?.saved) section.append(fixedComparisonPanel(morning,table,grid));
+  const a = data.all;
+  if (a.races) {
+    section.append(el("h4",{text:"通常の保存　発走前の最終記録"}));
+    section.append(el("p", {class:"meta", text:a.start + " 〜 " + a.end + "　" + a.days + "日・" + a.races +
+      "R（前日以前に保存 " + a.previous_day + "R）。各100円、点数の記載がない場合は2点。返還額は購入・払戻の両方から除外。表を横に送ると連敗・下落額も確認できます。"}), table(a),
+      el("p", {class:"meta", text:"本線は1番人気を除く評価上位2頭から1番人気への馬単。新馬は2・3番人気から。新馬以外で評価1位と1番人気が一致した" +
+        a.matched + "Rを『選別』では見送ります。相手は評価上位1頭と残る人気上位1頭。馬単は相手→1番人気、3連単2点は1番人気を1着に固定します。新馬の相手は全案で2・3番人気です。"}),
+      el("p", {class:"meta", text:"比較案は過去の結果を見て設定しました。最大下落は収支0円から発走順に精算し、それまでの最高額から下がった最大幅です。全額返還・見送りは連敗を区切りません。最大払戻なしは購入額を固定し最高額の1レース分を引いた回収率です。"}));
+    const earlier = data.without_latest;
+    if (earlier?.races) section.append(el("details", {}, el("summary", {text:"直近日（" + a.end +
+      "）を除く " + earlier.races + "R　馬単 " + pct(earlier.strategies.exacta.roi)}), table(earlier)));
+    for (const [version, part] of Object.entries(data.by_version || {})) {
+      const label = ({"engine-v2-2026-11-03":"11月3日版", "engine-v2-2026-11-07-jockey":"11月7日版（騎手補正あり）",
+        "engine-v2-2026-12-13-juvenile":"12月13日版（2歳の消し判定を修正）"})[version] || version;
+      section.append(el("details", {}, el("summary", {text:label + "　" + part.races + "R　馬単 " +
+        pct(part.strategies.exacta.roi)}), table(part)));
+    }
+    if (data.validation) {
+      const label = data.validation_start + "以降の新しい開催だけで検証";
+      section.append(data.validation.races ? el("details", {open:""}, el("summary", {text:label + "　" + data.validation.races + "R"}), table(data.validation))
+        : el("p", {class:"meta", text:label + "。通常の保存はまだ精算できていません。"}));
+      if (data.validation.races && data.historical?.races) section.append(el("details",{},
+        el("summary",{text:"条件を決めた期間だけ　"+data.historical.races+"R"}),table(data.historical)));
+    }
+  }
+  section.append(el("p", {class:"meta", text:"発走" + data.cutoff_minutes +
+    "分前までの発売中の最終有効記録を1レース1件だけ使用。血統エンジン第2版の点数と保存時の単勝人気を、保存済みのJRA払戻と照合しています。実際の購入記録は「収支」で確認できます。"}));
+  const reasons = Object.entries(data.skipped || {});
+  if (reasons.length) section.append(el("p", {class:"meta", text:"照合対象外　" + reasons.map(([k,n]) => k+" "+n+"R").join(" ・ ")}));
+  return section;
+}
+
+function mdForwardPanel(v) {
+  const panel = el("section", {class:"md-live"},el("b",{text:"血統＋市場　発走前の記録"}));
+  const line = text => panel.append(el("p",{class:"meta",text}));
+  if (v.n_races) {
+    line(`${v.n_races}レース・${v.n_horses}頭の3着内予測の誤差　市場基準 ${v.base_brier.toFixed(6)} ／ 血統込み ${v.top3_brier.toFixed(6)}（小さいほど良い）`);
+  } else line("新しい評価はまだ結果との照合がありません。発売中に予想を保存すると集計されます。");
+  const p = v.paired_top_pick, t = v.tickets, g = v.g1_fixed;
+  if (g?.n_races) line("GⅠのみ・1レース"+yen(g.per_race)+"を2点均等で試算　"+g.hit_races+"/"+g.n_races+"的中・回収率"+pnlRate(g.return_rate)+"・"+signedYen(g.net)+"。実収支には含めません。");
+  else if (g) line("GⅠの2点均等の試算は、発走2分前までに保存し公式払戻と照合できた分から集計します。");
+  const overlap=v.deduplication, pace=v.pace, effect=v.course_effect;
+  const partner=v.partner_effect;
+  if (partner?.n_races) {
+    line("GⅠ・軸を固定した相手比較　"+partner.n_races+"戦中"+partner.changed+"戦で入れ替え。的中は"+partner.before_hits+"戦 → "+partner.after_hits+"戦（追加 "+partner.gained+"戦、取り逃し "+partner.lost+"戦）。");
+    line("各2万円での仮想収支　元の2点 "+signedYen(partner.before_net)+" ／ 相手入替 "+signedYen(partner.after_net));
+  }
+  const spread=v.spread_effect;
+  if (spread?.n_races) {
+    line(`GⅠ・同じ軸と相手順で各2万円、発走前の${spread.n_races}戦を比較。2点 → 相手を広げた配分で、的中 ${spread.before_hits} → ${spread.after_hits}戦、黒字 ${spread.before_plus} → ${spread.after_plus}戦、的中して赤字 ${spread.before_small} → ${spread.after_small}戦。`);
+    line(`仮想収支 ${signedYen(spread.before_net)} → ${signedYen(spread.after_net)}。累計収支の最高点からの最大下落額 ${yen(spread.before_draw)} → ${yen(spread.after_draw)}。`);
+  }
+  for (const [trial,label] of [[v.dual_effect,"2頭から別々に流す9点"],[v.fifth_effect,"相手5頭目を2着条件で選ぶ5点"],[v.combined_effect,"両方を使う9点"]]) {
+    if (trial?.n_races) line("GⅠ・標準5点 → "+label+"（各2万円、同じ"+trial.n_races+"戦）　的中 "+trial.before_hits+" → "+trial.after_hits+
+      "戦、黒字 "+trial.before_plus+" → "+trial.after_plus+"戦、仮想収支 "+signedYen(trial.before_net)+" → "+signedYen(trial.after_net)+"。");
+  }
+  const missed=v.spread_outcomes, control=v.axis_controls, trial=v.pair_trial_effect;
+  for (const [grade,label] of [["GI","GⅠ"],["GII","GⅡ"]]) {
+    const r=v.filter_effect?.[grade];
+    if (r?.n_races) line(label+"の条件絞り込み　発走前に候補があった"+r.n_races+"戦で軸変更"+r.changed+
+      "戦。現行 → 絞り込みで1着 "+r.wins+" → "+r.trial_wins+"回、3着内 "+r.top3+" → "+r.trial_top3+"回。");
+  }
+  const effectRows=v.signal_effect, axes=effectRows?.axes;
+  if (axes?.current?.n_races) {
+    const total=axes.current.n_races;
+    line("GⅠの軸を比較　発走前に4案が揃った同じ"+total+"戦。印と買い目は変更していません。");
+    for (const [key,label] of [["current","現行"],["base","コース・頭数でペース想定"],["pace","脚質も含めてペース想定"],["simple","逃げ候補の頭数で判定"]]) {
+      const a=axes[key];
+      if (a?.n_races===total) line(label+"　"+a.wins+"勝・3着内"+a.top3+"回"+(key==="current" ? "" : " ／ 軸変更"+a.changed+"戦"));
+    }
+  }
+  const ruleRows=Object.entries(effectRows?.rules||{});
+  if (ruleRows.length) {
+    const details=el("details",{},el("summary",{text:"勝ち馬の条件別成績　"+ruleRows.length+"条件"}),
+      el("p",{class:"meta",text:"全馬で判定でき、該当・非該当の両方がいる場合だけ集計。見込みは保存単勝から計算。複数の条件に同じレースを含みます。"}));
+    for (const [name,r] of ruleRows) details.append(el("p",{class:"meta",
+      text:name+"　"+r.n_races+"戦で該当馬が"+r.wins+"勝（見込み"+r.expected.toFixed(1)+"勝）。この条件を外すと軸変更"+r.changed+"戦、軸の勝数 "+r.with_wins+" → "+r.without_wins+"。"}));
+    panel.append(details);
+  }
+  if (spread?.n_races && missed) {
+    line(`標準配分の外れの内訳　軸が3着外・中止など ${missed.outside}戦 ／ 軸は3着以内でも券種の着順に届かず ${missed.position}戦 ／ 軸が条件を満たし相手を逃した ${missed.partner}戦。`);
+  }
+  if (control?.n_races) line(`同じGⅠ${control.n_races}戦で軸が1着　単勝のみ ${control.favorite}勝 ／ レース傾向を追加 ${control.trend}勝 ／ 父・コースを追加 ${control.sire}勝 ／ 両資料を追加 ${control.axis}勝。`);
+  if (trial?.n_races) {
+    line(`相手同士の馬連を含めた試算（各2万円・同じ${trial.n_races}戦）　標準5点 → 馬連込み6点で、的中 ${trial.before_hits} → ${trial.after_hits}戦、黒字 ${trial.before_plus} → ${trial.after_plus}戦。収支 ${signedYen(trial.before_net)} → ${signedYen(trial.after_net)}。最大下落額 ${yen(trial.before_draw)} → ${yen(trial.after_draw)}。`);
+  }
+  for (const kind of ["馬単","馬連","ワイド"]) {
+    const t=v.pair_trial_by_ticket?.[kind];
+    if (t?.n_races) line(`本線が${kind}の${t.n_races}戦　標準 → 相手同士も含む案で、黒字 ${t.before_plus} → ${t.after_plus}戦、収支 ${signedYen(t.before_net)} → ${signedYen(t.after_net)}。`);
+  }
+  if (effect?.n_races) {
+    line(`GⅠ・コース補正（馬場不問）を${effect.eligible}/${effect.n_horses}頭に適用。全${effect.n_races}戦のうち${effect.changed}戦で買い目が変わりました。`);
+    line(`3着内予測の誤差　従来 ${effect.base.toFixed(6)} ／ 補正後 ${effect.trial.toFixed(6)}。各2万円の仮想収支　従来 ${signedYen(effect.before_net)} ／ 補正後 ${signedYen(effect.after_net)}。`);
+  }
+  for (const [key,label] of [["official","発表馬場と一致する実績"],["all","馬場未発表・馬場不問"]]) {
+    const c=v.course?.[key];
+    if (c?.n_races) {
+      const [base,trial]=effect && key==="official" ? ["馬場不問","発表馬場のみ"] : ["現行","条件込み"];
+      line(`GⅠ・産駒のコース条件（${label}）${c.n_races}戦で${c.eligible}/${c.n_horses}頭が比較対象。全頭の3着内予測誤差は${base} ${c.base.toFixed(6)} ／ ${trial} ${c.trial.toFixed(6)}。2万円ずつの仮想収支の差 ${signedYen(c.net_change)}。`);
+    }
+  }
+  if (overlap?.n_races) line("同じGⅠ"+overlap.n_races+"戦で重複を除いた効果　買い目変更"+overlap.changed+"戦。変更前 "+signedYen(overlap.before_net)+" ／ 変更後 "+signedYen(overlap.after_net)+"（各2万円の試算）");
+  if (pace?.n_races) line("ペースの3区分の予測誤差　保存済みの結果と照合した"+pace.n_races+"戦でコース・頭数 "+pace.base.toFixed(4)+" ／ 脚質込み "+pace.pace.toFixed(4)+"（小さいほど良い）");
+  if (p.n_races) line(`重賞の◎を同じ${p.n_races}レースで比較　共通点＋産駒MD ${p.reference.wins}勝・3着内${p.reference.top3}回 ／ 市場 ${p.main.wins}勝・3着内${p.main.top3}回`);
+  if (t.n_races) line(`参考・GⅠとGⅡの合計で2点を各100円と仮定　${t.hit_races}/${t.n_races}的中・回収率${pnlRate(t.return_rate)}・${signedYen(t.net)}。実収支には含めません。`);
+  if (t.pending) line(`発走2分前までの保存や公式払戻を確認できない${t.pending}レースは回収率の対象外です。`);
+  for (const [why,n] of Object.entries(v.skipped || {})) line(`${why}　${n}件`);
+  return panel;
+}
+
 async function showScoreboard(fetchResults = false) {
   S.view = "score";
-  ++selectionVersion;
+  const version = ++selectionVersion;
   renderTabs();
   $("#main").replaceChildren(el("p", { class: "empty" }, el("span", { class: "spin" }),
-    fetchResults ? " 発走後のレースの結果を取得中（1件1.5秒）" : " 集計中"));
+    fetchResults ? " JRAの確定結果と発走前の記録を照合中…" : " 保存済みの結果を集計中…"));
   let s;
   try { s = await api(`/api/scoreboard${fetchResults ? "?fetch=1" : ""}`); }
-  catch (e) { $("#main").replaceChildren(el("p", { class: "empty", text: "集計できない: " + e.message })); return; }
-  if (S.view !== "score") return;
+  catch (e) {
+    if (S.view==="score" && version===selectionVersion) $("#main").replaceChildren(
+      el("p", {class:"empty", text:"集計できない: "+e.message}),
+      el("button",{class:"btn",text:"保存済みの結果を表示",onclick:()=>showScoreboard(false)}));
+    return;
+  }
+  if (S.view !== "score" || version!==selectionVersion) return;
   const m = el("div", { class: "score" });
-  m.append(el("div", { class: "rhead" }, el("h2", { text: "答え合わせ" }),
-    el("span", { class: "cond", text: s.dates.map((x) => `${x.date} ${x.races}R`).join("　") })));
+  m.append(el("div", { class: "rhead" }, el("h2", { text: "答え合わせ" })));
+  const update=s.official_update;
+  m.append(el("div",{class:"bar trial-actions"},
+    el("button",{class:"btn on",text:"確定結果を取得して更新",onclick:()=>showScoreboard(true)}),
+    el("span",{class:"meta",text:(s.generated_at ? fmtTime(s.generated_at)+" 集計　" : "")+
+      (update?.added!=null?"JRA "+update.added+"R 追加":"保存済みの結果を使用")})));
+  if (update?.warnings?.length) m.append(el("p",{class:"kb-warn",text:update.warnings.join("。")}));
+  if (s.ticket_returns?.all) m.append(ticketReturnPanel(s.ticket_returns, s.morning_trial));
+  if (s.dates.length) m.append(el("details",{class:"reference-panel"},
+    el("summary",{text:"印を照合した開催日　"+s.dates.length+"日"}),
+    el("p",{class:"meta",text:s.dates.map(x=>x.date+" "+x.races+"R").join("　")})));
   m.append(el("p", { class: "note", text: s.note }));
   for (const sys of s.systems) {
     if (!sys.table.races) continue;
@@ -2350,13 +3982,15 @@ async function showScoreboard(fetchResults = false) {
       scoreTable(sys.table),
       Object.keys(sys.table.skipped || {}).length ? el("p", { class: "meta", text: "対象外：" + Object.entries(sys.table.skipped).map(([k, v]) => `${k} ${v}件`).join("／") }) : null));
   }
-  for (const [pr, who] of [[s.paired_top_pick, "血統エンジン"], [s.paired_top_pick_old, "直す前の血統エンジン"]]) {
+  for (const [pr, who] of [[s.paired_top_pick_review, "血統エンジン12月13日版"], [s.paired_top_pick, "血統エンジン11月7日版"], [s.paired_top_pick_old, "騎手補正前の血統エンジン"]]) {
     if (pr?.n_races) m.append(el("p", { class: "status-note", text: `同じ${pr.n_races}レースの◎同士：${who} ${pr.reference.wins}勝・3着内${pr.reference.top3}回／主予想（市場） ${pr.main.wins}勝・3着内${pr.main.top3}回（同じ馬だったのは${pr.same_horse}レース）` }));
   }
-  const mdTrial = s.md_distance_trial;
-  if (mdTrial?.n_races) m.append(el("p", { class: "status-note", text:
-    `距離別MDの比較採点（${mdTrial.n_races}レース）。3着内率の誤差は現行 ${mdTrial.current_brier.toFixed(4)} ／ 試算 ${mdTrial.trial_brier.toFixed(4)}（小さいほど良い）。`
-    + (mdTrial.paired ? ` ◎がそろう${mdTrial.paired}レースで現行${mdTrial.current_wins}勝、試算${mdTrial.trial_wins}勝。` : "") }));
+  if (s.md_forward) m.append(mdForwardPanel(s.md_forward));
+  for (const [mdTrial, version] of [[s.md_distance_trial_review, "12月13日版"], [s.md_distance_trial, "11月7日版"]]) {
+    if (mdTrial?.n_races) m.append(el("p", { class: "status-note", text:
+      `距離別MDの比較採点（${version}・${mdTrial.n_races}レース）。3着内率の誤差は本番 ${mdTrial.current_brier.toFixed(4)} ／ 試算 ${mdTrial.trial_brier.toFixed(4)}（小さいほど良い）。`
+      + (mdTrial.paired ? ` ◎がそろう${mdTrial.paired}レースで本番${mdTrial.current_wins}勝、試算${mdTrial.trial_wins}勝。` : "") }));
+  }
   const pb = s.probability;
   if (pb?.n_races) m.append(el("p", { class: "status-note", text: `主予想の勝率の当たり具合：${pb.n_races}レースで対数損失 ${pb.logloss?.toFixed(3) ?? "—"}・Brier ${pb.brier?.toFixed(3) ?? "—"}（低いほど良い）` }));
   m.append(el("p", { class: "meta", text: "z は（実数 − 見込み）÷ 偶然のばらつき。3着内の z が +2 以上を緑、−2 以下を赤で示します。区分が多くレースが少ないうちは、色が付いても偶然の可能性があります。" }));
@@ -2371,7 +4005,7 @@ async function showScoreboard(fetchResults = false) {
 
 /* ---------------------------------------------------------------- 過去の結果 */
 // 2026-11-09 ユーザー「過去のレース結果も見れるようにして データある分でいいから」。
-// 開催日の一覧（次の開催だけ・11/2の決定）は変えず、別の画面で見る。保存済みの結果ページを読むだけで通信しない。
+// 開催日の一覧（次の開催だけ・11/2の決定）は変えず、別の画面で見る。保存済みのJRA公式と結果ページを使用。
 // その日の買い方の記録（本線・MD＋エンジン。11/7〜）があれば、発走前の最後の判定と的中を添える。
 const P = { days: null, date: "", venue: "", data: null };
 let pastVersion = 0;
@@ -2405,7 +4039,7 @@ async function showPast(date, reloadDays = false) {
     if (P.venue && !j.races.some((r) => r.venue === P.venue)) P.venue = "";
     renderPast();
   } catch (e) {
-    if (version !== pastVersion) return;
+    if (version !== pastVersion || S.view !== "past") return;
     $("#main").replaceChildren(el("p", { class: "empty", text: "読めない: " + e.message }), pastBack());
   }
 }
@@ -2424,13 +4058,16 @@ function payoutRows(p) {
   return out;
 }
 
+const pastPending = b => b.status !== "refund" && b.hit == null;
 function planOutcome(pl) {
   if (!pl.bets.length) return { cls: "tag", text: `${pl.system} 見送り` };
-  if (pl.bets.some((b) => b.hit == null)) return { cls: "tag warn", text: `${pl.system} 結果待ち` };
+  if (pl.bets.every(b => b.status === "refund")) return { cls: "tag", text: `${pl.system} 全額返還` };
+  const refund = pl.bets.some(b => b.status === "refund") ? "・一部返還" : "";
+  if (pl.bets.some(pastPending)) return { cls: "tag warn", text: `${pl.system} 結果待ち${refund}` };
   const hits = pl.bets.filter((b) => b.hit);
   return hits.length
-    ? { cls: "tag g", text: `${pl.system} 的中 ${hits.map((b) => `${b.type}${pastYen(b.yen)}`).join("・")}` }
-    : { cls: "tag", text: `${pl.system} 外れ` };
+    ? { cls: "tag g", text: `${pl.system} 的中 ${hits.map((b) => `${b.type}${pastYen(b.yen)}`).join("・")}${refund}` }
+    : { cls: "tag", text: `${pl.system} 外れ${refund}` };
 }
 
 function pastSummary(r) {
@@ -2441,7 +4078,8 @@ function pastSummary(r) {
     el("b", { text: `${r.venue}${r.R}R` }), " ", el("span", { text: r.name }),
     r.grade ? el("span", { class: "tag g", text: r.grade }) : null,
     el("span", { class: "meta", text: ` ${r.course.replace(/\s+(芝 ダート|芝|ダート)$/, "")} ${r.baba}${r.n_field ? ` ${r.n_field}頭` : ""}` }),
-    r.final ? null : el("span", { class: "tag warn", text: "速報のまま（上位だけ）" }),
+    r.final ? (r.source ? el("span", { class: "tag", text: r.source }) : null)
+      : el("span", { class: "tag warn", text: "速報・確定待ち" }),
     el("span", { class: "past-top", text: top.map((x) => `${x.chakujun}着 ${x.umaban} ${x.name}（${x.ninki || "—"}人）`).join("　") }),
     pays.length ? el("span", { class: "meta", text: pays.join("　") }) : null,
     (r.plans || []).map((pl) => { const o = planOutcome(pl); return el("span", { class: o.cls, text: o.text }); }));
@@ -2477,9 +4115,11 @@ function pastBody(r) {
     body.append(el("div", { class: "table-scroll" }, el("table", { class: "pp past-pay" }, thead(["式別", "組", "払戻", "人気"], [2, 3]), pb)));
   for (const pl of plans) {
     const t = /T(\d{2}:\d{2})/.exec(pl.decided_at || "");
+    const detail = b => b.status === "refund" ? "（返還）" : pastPending(b) ? "（結果待ち）"
+      : b.hit ? `（的中 ${pastYen(b.yen)}）` : "（外れ）";
     body.append(el("p", { class: "status-note", text:
       `${pl.system}（${pl.label}${t ? `・${t[1]}に確定` : ""}）　印 ${(pl.marks || []).map(([mk, u]) => `${mk}${u}`).join(" ") || "なし"}` +
-      (pl.bets.length ? `　買い目 ${pl.bets.map((b) => `${b.type}${b.umaban.join(b.type === "馬単" ? "→" : "-")}${b.hit ? `（的中 ${pastYen(b.yen)}）` : ""}`).join("　")}` : "　買い目なし（見送り）") }));
+      (pl.bets.length ? `　買い目 ${pl.bets.map((b) => `${b.type}${b.umaban.join(b.type === "馬単" ? "→" : "-")}${detail(b)}`).join("　")}` : "　買い目なし（見送り）") }));
   }
   return body;
 }
@@ -2508,14 +4148,18 @@ function renderPast() {
   // その日の買い方の記録のまとめ（記録がある日だけ）
   const sums = new Map();
   for (const r of races) for (const pl of r.plans || []) {
-    const s = sums.get(pl.system) || sums.set(pl.system, { races: 0, bought: 0, hit: 0 }).get(pl.system);
+    const s = sums.get(pl.system) || sums.set(pl.system, { races: 0, bought: 0, hit: 0, pending: 0, refunds: 0 }).get(pl.system);
     s.races++;
-    if (pl.bets.length) s.bought++;
+    if (!pl.bets.length) continue;
+    if (pl.bets.some(pastPending)) { s.pending++; continue; }
+    if (pl.bets.every(b => b.status === "refund")) { s.refunds++; continue; }
+    s.bought++;
     if (pl.bets.some((b) => b.hit)) s.hit++;
   }
   if (sums.size)
     m.append(el("p", { class: "status-note", text: "その日の記録　" + [...sums].map(([k, s]) =>
-      `${k}：${s.races}レース中 買い${s.bought}・的中${s.hit}`).join("　") + "（発走前の最後の判定。的中は馬連か馬単のどちらか）" }));
+      `${k}：${s.races}レース中 買い${s.bought}・的中${s.hit}` + (s.refunds ? `・全額返還${s.refunds}` : "") +
+      (s.pending ? `・結果待ち${s.pending}` : "")).join("　") + "（発走前の最後の判定。買いは精算済みの馬連・馬単で全額返還を除く）" }));
   m.append(el("p", { class: "meta past-note", text: j.note }));
   const list = el("div", { class: "past-list" });
   for (const r of races) {
@@ -2612,10 +4256,11 @@ function badges(h) {
     out.push(el("span", { class: "bd info", title: `好走時 ${w.good_weight_mean}kg / 凡走時 ${w.bad_weight_mean}kg`, text: w.weight_signal }));
   // 距離帯は「今回の距離±200m・同じ路面・近5走」（past.features）。どの範囲かを書かないと、
   // 2600m実績のある馬が3000mで「未経験」と出たときに矛盾して見える。
-  const dist = S.data?.context?.distance;
-  const band = Number.isFinite(dist) ? `${dist - 200}〜${dist + 200}m` : "同距離帯";
-  if (h.near_dist_runs === 0) out.push(el("span", { class: "bd minus", title: "今回の距離±200m・同じ路面・近5走で集計", text: `近5走に${band}の出走なし` }));
-  else if (h.near_dist_in3 >= 2) out.push(el("span", { class: "bd plus", title: "今回の距離±200m・同じ路面・近5走で集計", text: `${band}で3着内${h.near_dist_in3}回（近5走）` }));
+  const { distance: dist, surface } = S.data?.context || {};
+  const band = (surface || "同じ路面の") + (Number.isFinite(dist) ? `${dist - 200}〜${dist + 200}m` : "同距離帯");
+  const recent = h.n_past > 0 ? `近${Math.min(h.n_past, 5)}走` : "近走";
+  if (h.near_dist_runs === 0) out.push(el("span", { class: "bd minus", title: "今回の距離±200m・同じ路面・直近最大5走で集計", text: `${recent}に${band}の出走なし` }));
+  else if (h.near_dist_in3 >= 2) out.push(el("span", { class: "bd plus", title: "今回の距離±200m・同じ路面・直近最大5走で集計", text: `${band}で3着内${h.near_dist_in3}回（${recent}）` }));
   if (h.same_venue_best === 1) out.push(el("span", { class: "bd plus", text: "同場で勝ち鞍" }));
   if (h.double_digit_count >= 3) out.push(el("span", { class: "bd minus", text: `二桁着順${h.double_digit_count}回` }));
   // 母父この距離の札は 2026-11-29 に外した（ユーザー「機能してないと思う 邪魔かも」→ 2年分で人気どおり。エンジンの消・穴からも外した）。
@@ -2628,17 +4273,10 @@ function badges(h) {
   return out;
 }
 
-function render() {
-  const d = S.data, c = d.context || {};
-  const status = d.race_status;
-  const m = $("#main");
-  m.replaceChildren();
-  const meta = S.races.find((x) => x.race_id === d.race_id) || {};
-
-  m.append(el("div", { class: "rhead" },
-    el("h2", { text: d.race_name || meta.name }),
-    el("span", { class: "cond", text: `${c.venue || ""} ${c.surface || ""}${c.distance || ""}m　${meta.time || ""}　${status?.count_label || meta.count || ""}` }),
-    c.grade ? el("span", { class: "tag g", text: c.grade }) : null,
+// レースの見出しの札（馬情報・出馬表・オッズ・馬場・結果）。Mac の見出しとスマホの見出しで同じものを使う
+function statusTags(d, c, status, withGrade = true) {
+  return [
+    withGrade && c.grade ? el("span", { class: "tag g", text: c.grade }) : null,
     el("span", { class: "tag", text: d.horse_data_source === "keibalab" ? "馬情報：競馬ラボ" : "馬情報：旧保存データ" }),
     d.card_update?.status === "current" ? el("span", { class: "tag", text: "当日出馬表：更新済み" }) : null,
     status ? el("span", { class: "tag" + (status.phase === "card_ready" ? "" : " warn"), text: status.label })
@@ -2648,7 +4286,64 @@ function render() {
                : el("span", { class: "tag warn", text: "オッズ未発売" }),
     c.baba_official ? el("span", { class: "tag", text: `馬場：${c.baba_official}` }) : null,
     d.result?.provisional ? el("span", { class: "tag warn", text: d.result.posted === false ? "結果待ち" : "結果は速報中" })
-      : d.result ? el("span", { class: "tag g", text: "結果確定" }) : null));
+      : d.result ? el("span", { class: "tag g", text: "結果確定" }) : null,
+  ];
+}
+// 提供された傾向・参考資料・種牡馬ランキング（予想の下に出す分）
+function notesBlocks(d) {
+  const out = [];
+  if (d.race_notes) {
+    out.push(el("p", { class: "note", text: `${d.race_notes.title}。各馬の詳細で実績と照合しています。${d.race_notes.warning}` }));
+    const source = el("details", { class: "knowledge" }, el("summary", { text: "提供された傾向を読む" }));
+    for (const claim of d.race_notes.claims || []) source.append(el("p", { class: "meta", text: claim.claim }));
+    out.push(source);
+  }
+  if (d.reference_notes?.references?.length || d.reference_notes?.warnings?.length) out.push(referencePanel(d.reference_notes));
+  if (d.sire_rankings) out.push(sireRankPanel(d.sire_rankings));
+  return out;
+}
+const SORTS = [["umaban", "馬番"], ["ninki", "人気"], ["recent", "近走"], ["engine", "血統エンジン"], ["ai", "市場"]];
+function sortList(d) {
+  const sorts = [...SORTS];
+  if (d.horses.some((h) => h.md_distance_trial)) sorts.push(["md_distance", "距離別MD試算"]);
+  return sorts;
+}
+function sortedHorses(d) {
+  const hs = [...d.horses];
+  const key = {
+    umaban: (x) => Number(x.umaban || x.order || 99),
+    ninki: (x) => (x.odds == null ? 9999 : x.odds),
+    recent: (x) => (x.avg_finish5 == null ? 99 : x.avg_finish5),
+    ai: (x) => -((x.ai && x.ai.pts) || 0),
+    engine: (x) => -((x.form_ai && x.form_ai.pts) ?? -99),
+    md_distance: (x) => -(x.md_distance_trial?.pts ?? -99),
+  }[S.sort] || ((x) => Number(x.umaban || x.order || 99));
+  return hs.sort((a, b) => key(a) - key(b));
+}
+// データの更新・保存（控えめな行）
+function toolsBar(d) {
+  return [el("div", { class: "bar tools" },
+    el("button", { class: "btn", text: "出馬表・オッズを更新", onclick: () => select(d.race_id) }),
+    el("button", { class: "btn", text: "出馬表・馬情報を再同期",
+      onclick: (ev) => syncRace(d.race_id, ev.currentTarget) }),
+    el("button", { class: "btn", text: "この日の予想を保存（発走前のみ）", title: "発走前で、実オッズによる主予想ができたレースだけを保存します。答え合わせに使います。",
+      onclick: (ev) => lockDay(ev.currentTarget) })),
+    S.lockNote ? el("p", { class: "status-note", text: S.lockNote }) : null];
+}
+
+function render() {
+  const d = S.data, c = d.context || {};
+  const status = d.race_status;
+  const m = $("#main");
+  m.replaceChildren();
+  const meta = S.races.find((x) => x.race_id === d.race_id) || {};
+  if (isNarrow()) return renderMobile(d, c, status, meta, m);   // スマホ：ネット競馬のような形（2026-12-12）
+
+  m.append(el("div", { class: "rhead" },
+    meta.R ? el("span", { class: "nk-rno", text: meta.R }) : null,
+    el("h2", { text: d.race_name || meta.name }),
+    el("span", { class: "cond", text: `${c.venue || ""} ${c.surface || ""}${c.distance || ""}m　${meta.time || ""}　${status?.count_label || meta.count || ""}` }),
+    ...statusTags(d, c, status)));
   const rl = resultLine(d);
   if (rl) m.append(rl);
   else if (d.result?.provisional || (!d.result && raceDone(meta)))
@@ -2659,43 +4354,157 @@ function render() {
   const participation = participationPanel(d);
   if (participation) m.append(participation);
   if (S.form && S.form.race_id === d.race_id) m.append(formationPanel(d));
-  if (d.race_notes) {
-    m.append(el("p", { class: "note", text: `${d.race_notes.title}。各馬の詳細で実績と照合しています。${d.race_notes.warning}` }));
-    const source = el("details", { class: "knowledge" }, el("summary", { text: "提供された傾向を読む" }));
-    for (const claim of d.race_notes.claims || []) source.append(el("p", { class: "meta", text: claim.claim }));
-    m.append(source);
-  }
-  if (d.reference_notes?.references?.length || d.reference_notes?.warnings?.length) m.append(referencePanel(d.reference_notes));
-  if (d.sire_rankings) m.append(sireRankPanel(d.sire_rankings));
-  const sorts = [["umaban", "馬番"], ["ninki", "人気"], ["recent", "近走"], ["engine", "血統エンジン"], ["ai", "市場"]];
-  if (d.horses.some((h) => h.md_distance_trial)) sorts.push(["md_distance", "距離別MD試算"]);
+  m.append(...notesBlocks(d));
   m.append(el("div", { class: "bar" },
-    sorts.map(([k, lab]) => el("button", {
+    sortList(d).map(([k, lab]) => el("button", {
       class: "btn" + (S.sort === k ? " on" : ""), onclick: () => { S.sort = k; render(); }, text: lab })),
     el("span", { class: "sep" }),
     el("button", { class: "btn" + (S.form?.race_id === d.race_id ? " on" : ""), text: "買い目を組む（投票シート）",
       disabled: d.horses.some((h) => h.umaban) ? null : "", title: d.horses.some((h) => h.umaban) ? null : "馬番が決まると組めます",
       onclick: () => (S.form?.race_id === d.race_id ? (S.form = null, render()) : openForm(d)) })));
   // データの更新・保存は計算と分けて、控えめな2行目に置く。
-  m.append(el("div", { class: "bar tools" },
-    el("button", { class: "btn", text: "出馬表・オッズを更新", onclick: () => select(d.race_id) }),
-    el("button", { class: "btn", text: "出馬表・馬情報を再同期",
-      onclick: (ev) => syncRace(d.race_id, ev.currentTarget) }),
-    el("button", { class: "btn", text: "この日の予想を保存（発走前のみ）", title: "発走前で、実オッズによる主予想ができたレースだけを保存します。答え合わせに使います。",
-      onclick: (ev) => lockDay(ev.currentTarget) })));
-  if (S.lockNote) m.append(el("p", { class: "status-note", text: S.lockNote }));
+  m.append(...toolsBar(d).filter(Boolean));
+  m.append(paperTable(sortedHorses(d), c));
+}
 
-  const hs = [...d.horses];
-  const key = {
-    umaban: (x) => Number(x.umaban || x.order || 99),
-    ninki: (x) => (x.odds == null ? 9999 : x.odds),
-    recent: (x) => (x.avg_finish5 == null ? 99 : x.avg_finish5),
-    ai: (x) => -((x.ai && x.ai.pts) || 0),
-    engine: (x) => -((x.form_ai && x.form_ai.pts) ?? -99),
-    md_distance: (x) => -(x.md_distance_trial?.pts ?? -99),
-  }[S.sort] || ((x) => Number(x.umaban || x.order || 99));
-  hs.sort((a, b) => key(a) - key(b));
-  m.append(paperTable(hs, c));
+/* ---------------------------------------------------------------- スマホ：ネット競馬（netkeiba）のような形（2026-12-12） */
+// ユーザー「ネット競馬みたいにして」。netkeiba のスマホ版の出馬表の並びにそろえた：
+//   レース番号の大きな札・グレード・レース名、発走時刻/コース/頭数/馬場の1行、
+//   「出馬表｜予想｜馬柱｜買い目｜結果」のタブ（今まで1ページに縦に積んでいたものを分けた）、
+//   出馬表は 馬番（枠の色で塗る）・印（押すと選ぶ）・馬名（下に性齢と騎手・斤量）・オッズと人気（10倍未満は赤）・馬体重 の表。
+// ロゴや色は使わない（色は血統エンジンの緑と白・タブは墨色）。Mac の幅は今までどおり。
+// 同じ日のうちに、出馬表の各馬へ産駒資料の人気別・距離別と適正距離を常に出す形にし、馬柱のタブと「血統・資料」のリストは外した（本人「馬柱とか不要」）。
+const M_TABS = [["card", "出馬表"], ["yoso", "予想"], ["buy", "買い目"], ["result", "結果"]];   // 馬柱のタブは外した（本人「馬柱とか不要」12/12）
+function renderMobile(d, c, status, meta, m) {
+  const done = !!(d.result || raceDone(meta));
+  const tabs = M_TABS.filter(([k]) => k !== "result" || done);
+  const tab = tabs.some(([k]) => k === S.mTab) ? S.mTab : "card";
+  const rno = Number(String(d.race_id).slice(10, 12));
+  m.append(el("div", { class: "nk-head" },
+    el("div", { class: "nk-rno", text: `${rno || String(meta.R || "").replace("R", "")}R` }),
+    el("div", { class: "nk-title" },
+      el("div", { class: "nk-l1" }, c.grade ? el("span", { class: "nk-grade", text: c.grade }) : null, el("h2", { text: d.race_name || meta.name || "" })),
+      el("div", { class: "nk-l2", text: [meta.time ? `${meta.time}発走` : "", `${c.venue || ""} ${c.surface || ""}${c.distance || ""}m`.trim(),
+        status?.count_label || meta.count || "", c.baba_official ? `馬場 ${c.baba_official}` : ""].filter(Boolean).join("　") }))));
+  // 札は注意が要るもの（枠順未確定・オッズ未発売・結果待ちなど）と結果確定だけ。馬場は上の1行に出す（詰め込みすぎない。2026-12-12）
+  const tags = statusTags(d, c, status, false).filter((t) => t && /\b(warn|g)\b/.test(t.className) && !/^馬場/.test(t.textContent));
+  if (tags.length) m.append(el("div", { class: "nk-tags" }, tags));
+  for (const note of status?.notes || []) m.append(el("p", { class: "status-note", text: note }));
+  m.append(el("div", { class: "nk-anchor" }));
+  m.append(el("div", { class: "nk-tabs", role: "tablist" }, tabs.map(([k, n]) => el("button", {
+    class: "nk-tab" + (k === tab ? " on" : ""), role: "tab", "aria-selected": String(k === tab), text: n,
+    onclick: () => { if (S.mTab === k && k === tab) return; S.mTab = k; render(); nkToTabs(); } }))));
+  const hs = sortedHorses(d);
+  if (tab === "card") nkCard(m, d, c, hs);
+  else if (tab === "yoso") { m.append(predictionPanel(d)); const p = participationPanel(d); if (p) m.append(p); m.append(...notesBlocks(d)); }
+  else if (tab === "buy") nkBuy(m, d);
+  else nkResult(m, d);
+}
+// タブを替えたとき、下までスクロールしていたら、タブのすぐ下から見せる
+function nkToTabs() {
+  const a = $(".nk-anchor");
+  if (!a || typeof a.getBoundingClientRect !== "function" || typeof window.scrollTo !== "function") return;
+  const top = a.getBoundingClientRect().top + window.scrollY - (parseFloat(getComputedStyle(document.documentElement).getPropertyValue("--vh")) || 0);
+  if (window.scrollY > top) window.scrollTo(0, top);
+}
+function nkCard(m, d, c, hs) {
+  const plan = kbSavedPlan(d);
+  if (plan?.pairs && plan.pairs.length <= 3) {
+    const [kind,,ordered] = BET[plan.type];
+    m.append(el("button",{class:"kb-quick", onclick:()=>{ S.mTab="buy"; render(); nkToTabs(); }},
+      el("span",{class:"kb-tag",text:"本線"}),el("b",{text:kind+" "+plan.pairs.length+"点"}),
+      el("span",{class:"kb-quick-nums",text:plan.pairs.map(pair=>pair.map(h=>h.umaban).join(ordered?"→":"−")).join("　")}),
+      el("span",{text:"買い目へ ›"})));
+  } else if (plan?.skip) m.append(el("div",{class:"kb-quick kb-skip",text:plan.author+"の予想　見送り（印のみ）"}));
+  const sel = el("select", { class: "nk-sortsel", "aria-label": "並び順", onchange: (e) => { S.sort = e.target.value; render(); } },
+    sortList(d).map(([k, n]) => el("option", { value: k, selected: S.sort === k ? "" : null, text: `${n}順`.replace("距離別MD試算順", "MD試算順") })));
+  m.append(el("div", { class: "nk-subs" }, el("span", { class: "meta", text: "馬券内は産駒の過去の3着内率で、各馬の予測確率とは異なります。少数は30走未満です。" }), sel));
+  m.append(nkTable(hs, d, c));
+  m.append(...toolsBar(d).filter(Boolean));
+}
+// 出馬表（通常）：馬番・印・馬名/性齢/騎手/斤量・オッズ/人気・馬体重
+function nkTable(hs, d, c) {
+  const user = getMarks(d.race_id), fm = forecastMarks(d);
+  const author = latestForecast(d)?.author || "Claude";
+  const pop = new Map(kbMarket(runnersOf(d)).map((h, i) => [h.umaban, i + 1]));
+  if (!S.mOpen) S.mOpen = new Set();
+  const chip = (label, mk) => (MARKS.includes(mk) ? el("span", { class: "m-chip" + (mk === "消" ? " x" : mk === "◎" ? " hon" : ""), text: `${label}${mk}` }) : null);
+  const box = el("div", { class: "nk-table" },
+    el("div", { class: "nk-tr nk-th" }, el("div", { text: "馬番" }), el("div", { text: "印" }), el("div", { class: "l", text: "馬名　性齢 騎手 斤量　産駒資料" }),
+      el("div", { text: "オッズ" })));
+  for (const h of hs) {
+    const key = `${d.race_id}|${horseKey(h)}`, picking = S.mPick === key, open = S.mOpen.has(key);
+    const gone = h.runner_status && h.runner_status !== "entered";
+    const nk = pop.get(h.umaban) || null;
+    const um = user[horseKey(h)] || "";
+    const wt = Number.isFinite(h.today_weight) && h.today_weight > 0;
+    const name = el("div", { class: "nk-name", role: "button", tabindex: "0", "aria-expanded": String(open) },
+      el("div", { class: "nk-nm" }, el("b", { text: h.name }), gone ? el("span", { class: "tag warn", text: h.runner_status_raw || "取消・除外" }) : null, finishTag(h)),
+      el("div", { class: "nk-s2" }, el("span", { text: h.sexage || "" }), el("span", { text: [h.jockey, h.kinryo].filter(Boolean).join(" ") })),
+      nkMdLine(h),
+      sexLine(h),
+      el("div", { class: "nk-ai" }, chip(author, fm.get(h.horse_id)), chip("血統", h.form_ai?.mark), chip("市場", h.ai?.mark), badges(h)));
+    const flip = () => { if (S.mOpen.has(key)) S.mOpen.delete(key); else S.mOpen.add(key); render(); };
+    name.addEventListener("click", (e) => { if (!e.target.closest("a")) flip(); });
+    name.addEventListener("keydown", (e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); flip(); } });
+    box.append(el("div", { class: "nk-tr" + (gone ? " gone" : "") + (open ? " open" : "") },
+      el("div", { class: `nk-ban wk${h.waku || 0}`, text: h.umaban || "—" }),
+      el("div", { class: "nk-mkc" }, el("button", { class: "nk-mk" + (um ? " on" : "") + (um === "消" ? " x" : ""), type: "button",
+        "aria-label": `${h.name}の印${um ? `（今は${um}）` : ""}`, "aria-expanded": String(picking), text: um,
+        onclick: () => { S.mPick = picking ? null : key; render(); } })),
+      name,
+      // 馬体重はオッズの下に（馬名の欄を広げて、産駒資料の行を折れにくくする）
+      el("div", { class: "nk-odds" }, el("b", { class: h.odds && h.odds < 10 ? "hot" : "", text: fmtOdds(h.odds) }), el("span", { text: nk ? `${nk}人気` : "" }),
+        el("span", { class: "wt", text: wt ? `${h.today_weight}(${h.today_weight_diff > 0 ? "+" : ""}${h.today_weight_diff ?? "?"})` : "" }))));
+    if (picking) box.append(nkPicker(h));
+    if (open) box.append(el("div", { class: "nk-detail" }, mobileDetail(h, c)));
+  }
+  box.append(el("p", { class: "meta m-hint", text: "印の欄を押すと印を選べます。馬名を押すと産駒資料・近5走・詳しい情報が開きます。" }));
+  return box;
+}
+// 人気×路面×距離帯の実測を先に。同じ人気の全距離と、同じ距離帯の全人気を比較用に添える。
+// 同時集計が無い旧記録は掲載されている行だけを使う。別々の率から交差した率を作らない。
+const nkPct = (x) => (x == null ? "—" : x >= 0.1 ? `${Math.round(x * 100)}%` : `${(x * 100).toFixed(1)}%`);
+function nkMdLine(h) {
+  const b = h.sire_book;
+  if (!b) return el("div", { class: "nk-md none", text: "産駒資料なし" });
+  const pp = mdRateKnown(b.popularity) ? b.popularity : null;
+  const j = mdJointRow(b);
+  const fav = h.md_conditions?.favorite && mdRateKnown(b.fav) ? b.fav : null;
+  const band = j || fav;
+  const main = j?.row || fav || pp;
+  const group = j?.group || (fav ? "1番人気" : pp?.group);
+  const fc = b.popularity_source === "forecast";
+  const dist = h.md_conditions?.distance;
+  const label = group ? `${fc ? "予想" : ""}${group}` : b.tables?.popularity?.length ? "人気未確定" : "人気別の表なし";
+  const noStarts = !band && b.joint?.group && b.joint.row?.n === 0;
+  const sample = (n) => el("span", { class: "n" + (n < 30 ? " small" : ""), text: `（${n}走${n < 30 ? "・少数" : ""}）` });
+  const sameBand = band && dist?.surface === band.surface && dist?.band === band.band;
+  return el("div", { class: "nk-md" + (fc ? " provisional" : "") },
+    el("div", { class: "s" }, `${b.name}産駒・${label}`, noStarts ? el("span", { class: "n", text: "（同条件0走）" }) : null),
+    main ? el("div", { class: "v" },
+      el("span", { text: band ? `${surfShort(band.surface)}${band.band}` : "全距離" }),
+      el("span", { class: "k" }, "馬券内 ", el("b", { text: nkPct(main.top3) }), sample(main.n))) : null,
+    el("div", { class: "v compare" },
+      band && pp ? el("span", { class: "k" }, `${group === pp.group ? "" : pp.group + "・"}全距離 ${nkPct(pp.top3)}`, sample(pp.n)) : null,
+      mdRateKnown(dist, "rate") ? el("span", { class: "k" }, `全人気${sameBand ? "" : "・" + surfShort(dist.surface) + dist.band} ${nkPct(dist.rate)}`, sample(dist.n)) : null));
+}
+function nkPicker(h) {
+  const id = S.data.race_id, cur = getMarks(id)[horseKey(h)] || "";
+  return el("div", { class: "nk-pick", role: "group", "aria-label": `${h.name}の印` },
+    el("span", { class: "m-lab", text: `${h.umaban || ""} ${h.name}の印` }),
+    ["", ...MARKS].map((mk) => el("button", { class: "mkb" + (cur === mk ? " on" : "") + (mk === "消" ? " x" : ""), type: "button",
+      title: mk === "" ? "印なし" : mk, text: mk === "" ? "−" : mk, onclick: () => { setMark(id, horseKey(h), mk); S.mPick = null; render(); } })));
+}
+// 買い目：タブを開くと、買い目を組む画面と投票内容をそのまま出す
+function nkBuy(m, d) {
+  if (!d.horses.some((h) => h.umaban)) { m.append(el("p", { class: "empty", text: "馬番が決まると買い目を組めます" })); return; }
+  if (!(S.form && S.form.race_id === d.race_id)) S.form = newForm(d);
+  m.append(formationPanel(d));
+}
+function nkResult(m, d) {
+  const rl = resultLine(d);
+  m.append(rl || el("p", { class: "status-note", text: "結果は発走から10分ほどで確定します。「出馬表・オッズを更新」で読み直します（未確定のあいだは1分おきに取り直し）。" }));
 }
 
 /* ---------------------------------------------------------------- 新聞の馬柱（1頭1行、近5走を横に） */
@@ -2738,11 +4547,11 @@ function pastWeightDiff(diff) {
   return Number.isFinite(n) ? `(${n > 0 ? "+" : ""}${n})` : "";
 }
 
-// 産駒資料の大きい数字は「この馬の人気の区分での産駒の3着内率」（資料の人気別の表）。2026-11-18 ユーザー「MDはその産駒の
+// 産駒資料はこの馬の人気区分×路面×距離帯の3着内率を先に、次に人気別の表。2026-11-18 ユーザー「MDはその産駒の
 // 人気ごとにどれくらいの確率でくるか？っていうものなのに、血統エンジンは一律で〇〇は四十四%」。
 // 2026-11-20 ユーザー「ダッシュボードの表記の人気問わずは本当にいいのか？」「データが十分なのに使いこなせてない」：
 //  ・予想オッズの間も予想の人気で人気別の行を引き「予想N番人気」と書く（10/25〜11/15 の122レースで予想と確定の人気の区分の一致は66〜72%）。
-//  ・並べて「人気だけなら」＝2年分6,807レースの人気の順位×頭数の3着内率（父を問わない）。資料の行との差がその父の違い。
+//  ・「人気だけなら」＝2年分6,807レースの人気の順位×頭数の3着内率。父別の表とは区分も対象も違う。
 //  ・人気がまだ無い（枠順の前）は、その父の人気別の行を区分ごとに並べる。
 //  ・人気を問わない目安（父の産駒全体×条件の係数）は馬柱から外す。9/12〜11/15 の13日3,421頭で当てる力 AUC 0.60
 //    （人気別の行 0.76・人気だけ 0.80）。区分ごとの平均は 32/29/26/24%、実際は 67/40/19/4%（debug/2026-11-20/md-display/analyze.md）。
@@ -2758,17 +4567,25 @@ function popBaseLine(base) {
 }
 // 人気の区分×路面×距離帯の同時集計（2026-11-21）。資料の人気別の表と距離別の表は別々の表で、2番人気以下は「この人気の区分で
 // 今日の路面・距離帯」の行がなかった（Codex の再調査）。資料の2つの表を作ったのと同じ出走から同時に数えた行
-// （data/md_joint.json・scripts/md_joint.py。2つの表の合計と一致する39頭）。表示だけ：点・印には使わない
+// （data/md_joint.json・scripts/md_joint.py。2つの表の合計と一致する父のみ）。表示だけ：点・印には使わない
 // （2025・2026年の確定オッズで上乗せ0、当たり方は人気別の行と同じくらい〔AUC 0.773 対 0.771〕。debug/2026-11-21/md-joint/REPORT.md）。
 const surfShort = (s) => (s === "ダート" ? "ダ" : s || "");
-// 1番人気の行は資料の「1番人気 距離別成績」の行（同じ出走・同じ帯・同じ数字）なので、馬柱でも馬の詳細でも重ねない
-const jointSameAsFav = (b, j) => j?.group === "1番人気" && b?.fav?.top3 != null && b.fav.band === j.band && b.fav.surface === j.surface;
-function jointLine(b) {
+function mdRateKnown(row, field = "top3") {
+  return Number.isInteger(row?.n) && row.n > 0 && Number.isFinite(row[field]) && row[field] >= 0 && row[field] <= 1;
+}
+function mdJointRow(b) {
   const j = b?.joint;
-  if (!j?.row?.n || jointSameAsFav(b, j)) return null;
+  return j?.group && j.surface && j.band && mdRateKnown(j.row) ? j : null;
+}
+// 1番人気の行は資料の「1番人気 距離別成績」の行（同じ出走・同じ帯・同じ数字）なので、馬柱でも馬の詳細でも重ねない
+const jointSameAsFav = (b, j) => j?.group === "1番人気" && mdRateKnown(b?.fav) && b.fav.band === j.band && b.fav.surface === j.surface
+  && b.fav.n === j.row?.n && b.fav.top3 === j.row?.top3;
+function jointLine(b) {
+  const j = mdJointRow(b);
+  if (!j || jointSameAsFav(b, j)) return null;
   const fc = b.popularity_source === "forecast" ? "予想" : "";
-  const other = j.other?.n ? `・他の距離 ${pct0(j.other.top3)}（${j.other.n}走）` : "";
-  return el("div", { class: "meta mdjoint", text: `${fc}${j.group}×${surfShort(j.surface)}${j.band} ${pct0(j.row.top3)}（${j.row.n}走${j.row.n < 30 ? "・少数" : ""}）${other}` });
+  const other = mdRateKnown(j.other) ? `・他の距離 ${nkPct(j.other.top3)}（${j.other.n}走${j.other.n < 30 ? "・少数" : ""}）` : "";
+  return el("div", { class: "meta mdjoint" + (j.row.n < 30 ? " small" : ""), text: `${fc}${j.group}×${surfShort(j.surface)}${j.band} ${nkPct(j.row.top3)}（${j.row.n}走${j.row.n < 30 ? "・少数" : ""}）${other}` });
 }
 function mdDistanceText(row) {
   return `${row.surface}${row.band} ${(row.rate * 100).toFixed(1)}%（${row.n}走）`
@@ -2797,22 +4614,26 @@ function mdCell(h) {
   const b = h.sire_book;
   if (!b) return el("td", { class: "mdc none" }, el("span", { class: "meta", text: "資料なし" }), popBaseLine(h.pop_top3_base));
   const items = [["venue", (x) => `${S.data?.context?.venue || ""}`], ["distance", (x) => x.band], ["baba", (x) => x.state], ["class", (x) => x.class]];
-  const pp = b.popularity, fc = b.popularity_source === "forecast", rk = popRankText(b);
+  const pp = mdRateKnown(b.popularity) ? b.popularity : null, fc = b.popularity_source === "forecast", rk = popRankText(b);
+  const joint = jointLine(b);
   const table = (b.tables?.popularity || []).filter((x) => x?.top3 != null);
   // 1番人気の馬は資料の「1番人気 距離別成績」（人気×距離の一番細かい行）も添える。人気別の表がない父（6頭）はこれを大きく出す。
-  const fav = b.fav?.top3 != null ? b.fav : null;
+  const fav = mdRateKnown(b.fav) ? b.fav : null;
   const favLine = fav ? el("div", { class: "meta", text: `1番人気・${fav.surface || ""}${fav.band || ""} ${pct0(fav.top3)}（${fav.n}走${fav.n < 30 ? "・少数" : ""}）` }) : null;
   let head;
-  if (fav && h.md_conditions?.favorite) {
+  if (fav && (h.md_conditions?.favorite || jointSameAsFav(b, b.joint)) && !joint) {
     head = [el("div", { class: "mdbig" + (fc ? " provisional" : "") }, el("b", { text: pct0(fav.top3) }),
       el("span", { class: "meta", text: ` 3着内（${fc ? "予想" : ""}1番人気・${fav.surface}${fav.band}）` })),
       el("div", { class: "meta", text: `${fav.n}走${fav.n < 30 ? "（少数）" : ""}${fav.win != null ? `・勝率${pct0(fav.win)}` : ""}` })];
-    if (pp?.top3 != null) head.push(el("div", { class: "meta", text: `1番人気の全距離 ${pct0(pp.top3)}（${pp.n}走）` }));
+    if (pp) head.push(el("div", { class: "meta", text: `1番人気の全距離 ${pct0(pp.top3)}（${pp.n}走${pp.n < 30 ? "・少数" : ""}）` }));
   } else if (pp?.top3 != null) {
     // 簡易版の「5人気〜」は5番人気から最下位までをまとめた率（11/21 マイルCS 予想17番人気で13%、人気だけなら1%）。まとめた行だと書く。
     const lump = pp.group === "5人気〜" ? "・5番人気以下まとめ" : "";
-    head = [el("div", { class: "mdbig" + (fc ? " provisional" : "") }, el("b", { text: pct0(pp.top3) }), el("span", { class: "meta", text: ` 3着内（${rk ? `${rk}→` : ""}${pp.group}の行${lump}）` })),
-      el("div", { class: "meta", text: `${pp.n}走${pp.n < 30 ? "（少数）" : ""}・勝率${((pp.win || 0) * 100).toFixed(0)}%` }), favLine];
+    head = [el("div", { class: (joint ? "meta" : "mdbig") + (fc ? " provisional" : "") }, joint ? "全距離 " : null,
+      el("b", { text: pct0(pp.top3) }), el("span", { class: "meta", text: ` 3着内（${rk ? `${rk}→` : ""}${pp.group}の行${lump}）` })),
+      el("div", { class: "meta", text: `${pp.n}走${pp.n < 30 ? "（少数）" : ""}${pp.win == null ? "" : "・勝率" + pct0(pp.win)}` }), joint ? null : favLine];
+  } else if (joint) {
+    head = [];
   } else if (fav) {
     head = [el("div", { class: "mdbig" + (fc ? " provisional" : "") }, el("b", { text: pct0(fav.top3) }),
       el("span", { class: "meta", text: ` 3着内（${rk ? `${rk}→` : ""}1番人気・${fav.surface || ""}${fav.band || ""}の行）` })),
@@ -2824,13 +4645,13 @@ function mdCell(h) {
     head = [el("div", { class: "meta", text: (b.tables?.fav_distance || []).length ? "人気別の表なし（1番人気の表だけ）" : "人気別の表なし" })];
   }
   return el("td", { class: "mdc" },
+    el("div", { class: "meta", text: `${b.name}産駒の3着内率` }),
+    joint,
     ...head,
-    jointLine(b),
-    h.md_conditions?.distance ? el("div", { class: "meta", text: `全人気・${h.md_conditions.distance.surface}${h.md_conditions.distance.band} ${pct0(h.md_conditions.distance.rate)}（${h.md_conditions.distance.n}走）` }) : null,
+    mdRateKnown(h.md_conditions?.distance, "rate") ? el("div", { class: "meta", text: `全人気・${h.md_conditions.distance.surface}${h.md_conditions.distance.band} ${nkPct(h.md_conditions.distance.rate)}（${h.md_conditions.distance.n}走${h.md_conditions.distance.n < 30 ? "・少数" : ""}）` }) : null,
     h.md_conditions?.passages?.length ? el("div", { class: "meta", text: `本文一致 ${h.md_conditions.passages.length}件` }) : null,
     S.sort === "md_distance" && h.md_distance_trial ? el("div", { class: "meta", text: `試算 ${h.md_distance_trial.mark || "無印"} ${h.md_distance_trial.pts}点` }) : null,
     popBaseLine(h.pop_top3_base),
-    el("div", { class: "meta", text: `${b.name}産駒` }),
     ...items.filter(([k]) => b[k]?.rel_adj != null).map(([k, lab]) => {
       const r = b[k].rel_adj;
       return el("div", { class: "rel " + (r >= 1.03 ? "up" : r <= 0.97 ? "down" : "") ,
@@ -2838,16 +4659,60 @@ function mdCell(h) {
     }));
 }
 
+/* ---------------------------------------------------------------- スマホの幅（2026-12-12） */
+// ユーザー「血統エンジンのアプリモバイル使いやすくしたい全体的に」。幅640px以下は renderMobile（ネット競馬のような形）。
+// ここには幅の判定と、馬名を押すと開く詳しい情報（印のボタン・母の産駒/厩舎などの行・産駒資料・詳しい情報）を置く。
+const NARROW_Q = "(max-width: 640px)";
+function isNarrow() {
+  return typeof window !== "undefined" && typeof window.matchMedia === "function" && window.matchMedia(NARROW_Q).matches;
+}
+// td の中身を div に移す（馬柱の欄の作りをそのまま使う）
+function cellBox(td, cls) {
+  const box = el("div", { class: cls });
+  if (td) box.append(...[...td.childNodes]);
+  return box;
+}
+function mdEffectLine(h) {
+  const e = h.md_effect, fa = h.form_ai;
+  if (!e || !fa || e.version!==fa.version ||
+      ![e.plain_pts,e.sire_delta,e.jockey_delta,fa.pts,e.rank_before,e.rank_after].every(Number.isFinite)) return null;
+  const signed = x => (x>0 ? "+" : "")+x.toFixed(2);
+  return el("div",{class:"md-effect"},
+    el("b",{text:"MD補正での順位　"+e.rank_before+"位 → "+e.rank_after+"位"}),
+    el("div",{text:"補正前 "+e.plain_pts.toFixed(2)+"点　産駒 "+signed(e.sire_delta)+"　騎手 "+signed(e.jockey_delta)+"　合計 "+fa.pts.toFixed(2)+"点"}),
+    el("div",{class:"meta",text:(Number.isFinite(fa.md_est) ? "産駒の目安 "+(fa.md_est*100).toFixed(1)+"%" : "産駒の目安なし")+
+      (fa.md_jockey ? "・騎手補正あり" : "・騎手補正なし")+"。各点は出走馬平均との差で、他馬の補正でも動きます。人気別の表は点に加えていません。"}));
+}
+function mobileDetail(h, ctx) {
+  const body = el("div", { class: "m-body" });
+  body.append(el("div", { class: "m-yours" }, el("span", { class: "m-lab", text: "あなたの印" }), markPicker(h)));
+  body.append(el("div", { class: "m-info" },
+    siblingLine(h), sexLine(h), trainerLine(h),
+    el("div", { class: "meta", text: [h.sexage, h.kinryo, h.jockey, h.trainer].filter(Boolean).join("　") }),
+    el("div", { class: "meta", text: [h.kyakushitsu ? `脚質${h.kyakushitsu}` : "", h.interval || "",
+      Number.isFinite(h.today_weight) && h.today_weight > 0 ? `当日${h.today_weight}kg(${h.today_weight_diff > 0 ? "+" : ""}${h.today_weight_diff ?? "?"})` : "当日馬体重：未取得"].filter(Boolean).join("　") }),
+    marketTag(h),
+    el("div", { class: "badges" }, badges(h))));
+  body.append(el("div", { class: "m-sec", text: "産駒資料" }), cellBox(mdCell(h), "m-md"));
+  const effect = mdEffectLine(h);
+  if (effect) body.append(effect);
+  const more = el("div", { class: "m-more" });
+  const label = () => (more.querySelector && more.querySelector(".det") ? "詳しい情報を閉じる" : "詳しい情報（取得元・血統表・成績）");
+  const btn = el("button", { class: "btn", type: "button", text: label(), onclick: () => { toggle(more, h, ctx); btn.textContent = label(); } });
+  body.append(el("div", { class: "bar" }, btn), more);
+  return body;
+}
+
 function paperTable(hs, ctx) {
   const fm = S.data ? forecastMarks(S.data) : new Map();
   const author = (S.data && latestForecast(S.data)?.author) || "Claude";
-  const odds = hs.map((h) => h.odds).filter((x) => x).sort((a, b) => a - b);
+  const pop = new Map(kbMarket(runnersOf({horses: hs})).map((h, i) => [h.umaban, i + 1]));
   const head = el("tr", {}, ["枠番", author, "血統", "市場", "馬名・血統・騎手", "オッズ", "産駒資料", "前走", "2走前", "3走前", "4走前", "5走前"]
     .map((t, k) => el("th", { class: k >= 1 && k <= 3 ? "mk-h" : "", text: t })));
   const body = el("tbody");
   for (const h of hs) {
     const mark = (m) => el("td", { class: "mkc" + (m === "◎" ? " hon" : "") + (m === "消" ? " x" : ""), text: m || "" });
-    const nk = h.odds ? odds.indexOf(h.odds) + 1 : null;
+    const nk = pop.get(h.umaban) || null;
     const nameCell = el("td", { class: "namec" },
       el("div", { class: "nm2" }, el("b", { text: h.name }),
         h.runner_status && h.runner_status !== "entered" ? el("span", { class: "tag warn", text: h.runner_status_raw || "出走取消・除外" }) : null,
@@ -2970,6 +4835,24 @@ function markPicker(h) {
   return box;
 }
 
+function opponentSection(h) {
+  if (!h.opponent_meetings?.length) return null;
+  const box=el("details",{class:"knowledge"},el("summary",{text:"今回の出走馬に先着した近走　"+h.opponent_meetings.length+"戦"}));
+  const dates=new Set();
+  for (const race of h.opponent_meetings) {
+    box.append(el("b",{text:race.date+"　"+race.race_name+"　"+h.name+" "+race.finish+"着"}));
+    for (const other of race.behind) {
+      const power=other.strength;
+      if (power) dates.add(power.through);
+      const label=power ? "　力 "+(power.relative>0?"+":"")+power.relative.toFixed(1) : "";
+      box.append(el("p",{class:"meta",text:other.finish+"着　"+other.name+label}));
+    }
+  }
+  box.append(el("p",{class:"meta",text:"双方の中央近5走で確認できた平地の対戦のみ。新潟・同着は除き、追加の加点はありません。"+
+    (dates.size ? "力は"+[...dates].sort().join("・")+"までの成績による今回の出走馬平均との差です。" : "")}));
+  return box;
+}
+
 function toggle(node, h, ctx) {
   const old = node.querySelector(".det");
   if (old) { old.remove(); node.classList.remove("open"); return; }
@@ -3012,6 +4895,10 @@ function toggle(node, h, ctx) {
     }
   }
 
+  const follow=opponentDetail(h);
+  if (follow) det.append(follow);
+  const opponents=opponentSection(h);
+  if (opponents) det.append(opponents);
   det.append(el("h4", { text: "近走" }));
   const runs = pastAll(h);
   if (runs.length) {
@@ -3102,6 +4989,8 @@ function toggle(node, h, ctx) {
   left.append(...siblingSection(h));
 
   const book = h.sire_book;
+  const effect = mdEffectLine(h);
+  if (effect) left.append(effect);
   if (book) left.append(bookSection(book, ctx, h.sire_sex, h.pop_top3_base, h.md_conditions,
     h.md_distance_trial, h.form_ai));
   else if (h.md_distance_trial) left.append(mdConditionDetails(null, h.md_distance_trial, h.form_ai, false));
@@ -3419,5 +5308,29 @@ $("#pickday").addEventListener("change", onPickDay);
 $("#score").addEventListener("click", () => showScoreboard(false));
 $("#past").addEventListener("click", () => showPast(null, true));
 $("#pnl")?.addEventListener("click", () => showPnl());   // 収支（2026-11-21）
-if (typeof window !== "undefined" && window.addEventListener) window.addEventListener("resize", stickyVars);   // 回転・幅が変わったとき
+// スマホの見出し：収支・過去の結果・答え合わせ・一覧を更新は「メニュー」にまとめ、見出しは日付の1行だけにする（2026-12-12
+// ユーザー「ひとつの画面に詰め込みすぎだと思う切り替えたりしてもいいから」）。押すと見出しの下に並び、選ぶと閉じて元のボタンを押す。
+$("#menu")?.addEventListener("click", () => {
+  const p = $("#hmenu"), b = $("#menu");
+  if (!p) return;
+  const open = !!p.hidden;
+  if (open) p.replaceChildren(...[["pnl", "収支"], ["past", "過去の結果"], ["score", "答え合わせ"], ["refresh-races", "一覧を更新"]].map(([id, n]) =>
+    el("button", { class: "btn", type: "button", text: n, onclick: () => { p.hidden = true; b.setAttribute("aria-expanded", "false"); $("#" + id)?.click(); } })));
+  p.hidden = !open;
+  b.setAttribute("aria-expanded", String(open));
+});
+if (typeof window !== "undefined" && window.addEventListener) {
+  let width = window.innerWidth;
+  window.addEventListener("resize", () => {
+    stickyVars();
+    if (width !== window.innerWidth) centerRaceTab($("#venues"));
+    width = window.innerWidth;
+  });
+}
+// スマホの幅とそれ以外をまたいだら、馬柱（リスト／表）とレースのタブを描き直す（2026-12-12）
+if (typeof window !== "undefined" && typeof window.matchMedia === "function") {
+  const mq = window.matchMedia(NARROW_Q);
+  const onNarrow = () => { if (shownDay) renderDays(shownDay); renderTabs(); if (S.view === "race" && S.data) render(); };
+  if (typeof mq.addEventListener === "function") mq.addEventListener("change", onNarrow);
+}
 loadRaces();

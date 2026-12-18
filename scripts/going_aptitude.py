@@ -72,6 +72,21 @@ def _going(value):
     return {"稍": "稍重", "不": "不良"}.get(value, value) if value in ("良", "稍", "稍重", "重", "不", "不良") else None
 
 
+def card_going(data1, surface):
+    """出馬表の発表馬場。旧形式の「馬場:稍」と平地の新形式「/ 稍 /」を読む。"""
+    text = unicodedata.normalize("NFKC", str(data1 or ""))
+    if "予報" in text or "予想" in text:
+        return None
+    labelled = re.search(r"(?:^|[\s/])馬場\s*:\s*([^/\s]+)", text)
+    if labelled:
+        return _going(labelled[1])
+    # 天候アイコンを除いた後は馬場だけが独立した欄になる。障害は芝・ダートの両方があり得る。
+    if surface not in ("芝", "ダート"):
+        return None
+    values = [value for field in text.split("/")[1:] if (value := _going(field))]
+    return values[0] if len(values) == 1 else None
+
+
 def _surface(value):
     return {"芝": "芝", "ダ": "ダート", "ダート": "ダート"}.get(unicodedata.normalize("NFKC", str(value or "")).strip())
 

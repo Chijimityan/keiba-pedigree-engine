@@ -131,12 +131,12 @@ JRA_PLACES = ("札幌", "函館", "福島", "新潟", "東京", "中山", "中�
 NAR_PLACES = ("門別", "帯広", "盛岡", "水沢", "浦和", "船橋", "大井", "川崎", "金沢", "笠松", "名古屋", "園田", "姫路", "高知", "佐賀")
 
 
-def abroad_from_cache(race_id, before):
+def abroad_from_cache(race_id, before, *, latest=None):
     """保存済みの馬柱ページ（data/cache/past_<race_id>.html）から、中央以外（海外・地方）の走を馬IDごとに返す。通信しない。
 
     2026-11-27 ユーザー「海外馬の戦績がうまく反映されてないよ」：近走は競馬ラボの中央の戦績だけを取り込むので、
     海外調教馬（ジャパンCのオンブズマンなど）は近走が空・着順の欄が「新」になり、日本馬の海外遠征も出ていなかった。
-    馬柱ページには海外・地方の走も載っている（取り込みのときに保存済み）。**表示だけに使い、点・印・力の点には入れない。**
+    latest 指定時はGⅠの前走確認用に、中央以外を抽出する前の馬柱先頭も馬IDで返す。
     before（YYYY-MM-DD）より前の走だけ。各走に abroad=True と region（"海外" か "地方"）を付ける。
     """
     path = os.path.join(nk.CACHE, "past_%s.html" % race_id)
@@ -145,8 +145,17 @@ def abroad_from_cache(race_id, before):
             s = fp.read()
     except OSError:
         return {}
-    out = {}
+    out, seen = {}, set()
     for rec in parse(s).values():
+        if latest is not None and rec["past"]:
+            hid = rec["horse_id"]
+            first = rec["past"][0]
+            if hid in seen:
+                latest.pop(hid, None)
+            elif (before and first.get("date") and first["date"] < before and is_start(first)
+                  and all((x.get("date") or "") < first["date"] for x in rec["past"][1:])):
+                latest[hid] = dict(first, horse_id=hid, interval=rec["interval"])
+            seen.add(hid)
         runs = [dict(r, abroad=True, region="地方" if r.get("place") in NAR_PLACES else "海外")
                 for r in rec["past"]
                 if r.get("date") and (not before or r["date"] < before) and r.get("place") not in JRA_PLACES]

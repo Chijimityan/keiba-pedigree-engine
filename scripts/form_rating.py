@@ -16,7 +16,7 @@
     python3 scripts/form_rating.py update          # 昨日までのJRAの結果で足りない開催日を取って作り直す（JRA公式、3秒間隔）
     python3 scripts/form_rating.py show <race_id>  # 出馬表の馬の力の点
 """
-from collections import defaultdict
+from collections import Counter, defaultdict
 import datetime as dt
 import json
 import os
@@ -27,7 +27,7 @@ import sys
 BASE = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(BASE / "scripts"))
 OUT = BASE / "data" / "form_rating.json"
-VERSION = "form-rating-v1"
+VERSION = "form-rating-v2-dead-heat"
 SPREAD, DECAY, W0, KEEP = 200.0, 0.70, 0.5, 5
 ALPHA = 0.05
 VOID = ("取消", "除外")
@@ -133,8 +133,11 @@ class Rating:
             lk, m = (race["cls"], race["age"]), sum(est) / len(est)
             self.level[lk] = m if lk not in self.level else (1 - ALPHA) * self.level[lk] + ALPHA * m
         tot, ids = sum(q for _, q in fin), [x["horse_id"] for x, _ in fin]
+        # 同着同士は引き分け。例：1・1・3着は1.5・1.5・3位として、全頭の加減点を相殺する。
+        ties = Counter(x["finish"] for x, _ in fin)
         for x, q in fin:
-            score = SPREAD * (n - 2 * x["finish"] + 1) / (n - 1)
+            rank = x["finish"] + (ties[x["finish"]] - 1) / 2
+            score = SPREAD * (n - 2 * rank + 1) / (n - 1)
             self.runs[x["horse_id"]].append(((tot - q) / (n - 1) + score, [i for i in ids if i != x["horse_id"]], score))
             self.base[x["horse_id"]] = p
 
@@ -163,6 +166,11 @@ def build(before=None):
 _CACHE = {}
 
 
+def _save(st):
+    from keibalab import atomic_write
+    atomic_write(OUT, json.dumps(st, ensure_ascii=False).encode("utf-8"))
+
+
 def state(before):
     """before の日より前の結果だけの状態。保存したもの（最新）が使えればそれ、だめなら作って覚える"""
     if before in _CACHE:
@@ -178,9 +186,7 @@ def state(before):
     if not fresh:
         st = build()
         try:
-            tmp = OUT.with_suffix(".tmp")
-            tmp.write_text(json.dumps(st, ensure_ascii=False), encoding="utf-8")
-            os.replace(tmp, OUT)
+            _save(st)
         except OSError:
             pass
     if st["through"] and st["through"] >= before:
@@ -216,7 +222,7 @@ def missing_days(today=None):
 def main(argv):
     if len(argv) >= 2 and argv[1] == "build":
         st = build()
-        OUT.write_text(json.dumps(st, ensure_ascii=False), encoding="utf-8")
+        _save(st)
         print("力の点：%dR（%sまで）・%d頭 → %s" % (st["n_races"], st["through"], len(st["horses"]), OUT.relative_to(BASE)))
         return 0
     if len(argv) >= 2 and argv[1] == "update":
@@ -227,7 +233,7 @@ def main(argv):
             if not jra.results(*span):
                 print("取得が止まった。作り直しは今ある結果だけで行う")
         st = build()
-        OUT.write_text(json.dumps(st, ensure_ascii=False), encoding="utf-8")
+        _save(st)
         print("力の点：%dR（%sまで）・%d頭" % (st["n_races"], st["through"], len(st["horses"])))
         return 0
     if len(argv) == 3 and argv[1] == "show":

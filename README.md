@@ -67,7 +67,7 @@ python3.14 -B -m unittest discover -s tests -p 'test_*.py'
 for f in tests/*.mjs; do node "$f" || break; done
 ```
 
-公開版に入れた試験は、手元のデータがなくても通るものだけです（Python 171件、画面9本）。
+公開版に入れた試験は、手元のデータがなくても通るものだけです（Python 268件、画面15本）。
 `tests/regress.py` は、手元のデータで過去の不具合が戻っていないかを見る道具で、データが要ります。
 不具合の直し方の決まりは [tests/WORKFLOW.md](tests/WORKFLOW.md) にあります。
 

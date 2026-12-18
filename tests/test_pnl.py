@@ -4,11 +4,13 @@
 （{"at","date","label","bets":{"馬連:3-13": 口数}}、1口100円）。結果は JRA公式の data/jra/<日付>.json → 保存済みの
 結果ページの順に読み、通信しない。取消・除外を含む買い目は返還、競走中止は返還しない。
 """
+import datetime as dt
 import json
 import os
 import sys
 import tempfile
 import unittest
+from unittest.mock import patch
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -57,8 +59,80 @@ class JudgeTest(unittest.TestCase):
         self.assertEqual(pnl.judge("馬連", ("3", "13"), 1, None)["status"], "pending")
         self.assertEqual(pnl.judge("馬連", ("3", "13"), 1, dict(FUKUSHIMA, final=False))["status"], "pending")
 
+    def test_missing_pool_or_amount_is_not_a_loss(self):
+        for payout in ({}, {"馬連": []}, {"馬連": [(("3", "13"), None)]}):
+            res = dict(FUKUSHIMA, payout=payout, void={"5"})
+            self.assertEqual(pnl.judge("馬連", ("3", "13"), 1, res)["status"], "pending")
+            self.assertEqual(pnl.judge("馬連", ("3", "5"), 1, res)["status"], "refund")
+
 
 class RaceAndTotalsTest(unittest.TestCase):
+    def test_effective_returns_and_kind_hit_races_exclude_refunds(self):
+        result = dict(FUKUSHIMA, void={"5"})
+        rec = {"bets": {"ワイド:1-13": 1, "ワイド:1-3": 2, "ワイド:1-5": 3, "馬単:3-13": 4, "馬連:5-13": 5}}
+        race = pnl.race_report("202603030511", rec, result=result)
+        self.assertEqual((race["stake"], race["payout"], race["net"]), (1500, 6790, 5290))
+        self.assertEqual((race["refund"], race["effective_stake"], race["effective_payout"]), (800, 700, 5990))
+        self.assertEqual(race["effective_return_rate"], 5990 / 700)
+        totals = pnl.totals([race])
+        self.assertEqual(totals["return_rate"], 6790 / 1500)
+        self.assertEqual(totals["effective_return_rate"], 5990 / 700)
+        self.assertEqual((totals["races"], totals["effective_races"], totals["hit_races"]), (1, 1, 1))
+        wide = totals["by_kind"]["ワイド"]
+        self.assertEqual((wide["races"], wide["effective_races"], wide["hit_races"]), (1, 1, 1))
+        self.assertEqual((wide["effective_stake"], wide["effective_payout"], wide["refund"]), (300, 5990, 300))
+        self.assertEqual(wide["effective_return_rate"], 5990 / 300)
+        self.assertEqual(totals["by_kind"]["馬単"]["effective_return_rate"], 0)
+        self.assertIsNone(totals["by_kind"]["馬連"]["effective_return_rate"])
+        self.assertEqual(totals["by_kind"]["馬連"]["effective_races"], 0)
+        for key in ("stake", "payout", "refund", "effective_stake", "effective_payout", "net"):
+            self.assertEqual(totals[key], sum(item[key] for item in totals["by_kind"].values()))
+
+    def test_refund_only_preserves_gross_rate_and_legacy_record(self):
+        race = pnl.race_report("202603030511", {"bets": {"馬連:5-13": 3}}, result=dict(FUKUSHIMA, void={"5"}))
+        self.assertEqual((race["refund"], race["effective_stake"], race["effective_payout"]), (300, 0, 0))
+        self.assertIsNone(race["effective_return_rate"])
+        legacy = {k: v for k, v in race.items() if not k.startswith("effective_") and k != "refund"}
+        totals = pnl.totals([legacy])
+        self.assertEqual(totals, pnl.totals([race]))
+        self.assertEqual((totals["races"], totals["effective_races"], totals["hit_races"]), (1, 0, 0))
+        self.assertEqual(totals["return_rate"], 1)
+        self.assertIsNone(totals["effective_return_rate"])
+
+    def test_pending_pool_excludes_entire_race_even_with_other_hits_or_refunds(self):
+        result = dict(FUKUSHIMA, void={"5"}, payout={"単勝": [(("13",), 330)]})
+        rec = {"bets": {"馬連:3-13": 1, "単勝:13": 2, "単勝:5": 3}}
+        race = pnl.race_report("202603030511", rec, result=result)
+        self.assertEqual(race["status"], "pending")
+        for key in ("refund", "effective_stake", "effective_payout", "effective_return_rate"):
+            self.assertIsNone(race[key])
+        totals = pnl.totals([race])
+        self.assertEqual((totals["pending_stake"], totals["refund"], totals["effective_stake"]), (600, 0, 0))
+        self.assertEqual(totals["by_kind"], {})
+        self.assertIsNone(totals["effective_return_rate"])
+
+    def test_daily_breakdown_reconciles_and_never_modifies_bought_records(self):
+        items = {
+            "bought:202603030511": {"date": "2026-11-21", "bets": {"単勝:13": 1, "単勝:5": 2}},
+            "bought:202608050611": {"date": "2026-11-22", "bets": {"単勝:1": 3, "馬連:5-13": 4}},
+            "bought:202608050612": {"date": "2026-11-22", "bets": {"馬単:13-3": 7}},
+        }
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / "store.json"
+            payload = json.dumps({"items": items}).encode()
+            path.write_bytes(payload)
+            report = pnl.report(path, loader=lambda rid, d: None if rid.endswith("12") else dict(FUKUSHIMA, void={"5"}))
+            self.assertEqual(path.read_bytes(), payload)
+        latest, prior = report["days"]
+        self.assertEqual((latest["effective_stake"], latest["refund"], latest["pending_stake"]), (300, 400, 700))
+        self.assertEqual(latest["by_kind"]["単勝"]["effective_return_rate"], 0)
+        self.assertEqual(prior["by_kind"]["単勝"]["effective_return_rate"], 3.3)
+        totals = report["totals"]
+        self.assertEqual((totals["refund"], totals["effective_stake"], totals["effective_payout"]), (600, 400, 330))
+        self.assertEqual(totals["effective_return_rate"], 330 / 400)
+        self.assertEqual(totals["by_kind"]["単勝"]["hit_races"], 1)
+        self.assertEqual(totals["by_kind"]["単勝"]["effective_races"], 2)
+
     def test_race_report_sums_and_skips_bad_keys(self):
         rec = {"date": "2026-11-21", "label": "福島11R 福島記念", "at": "2026-11-21T06:00:00Z",
                "bets": {"馬連:3-13": 10, "馬単:13-3": 2, "単勝:1": 5, "三連複:1-3": 1, "変な券:1-2": 3, "馬連:1-2": 0}}
@@ -106,7 +180,159 @@ class RaceAndTotalsTest(unittest.TestCase):
         self.assertEqual((j["races"], j["totals"]["races"]), ([], 0))
 
 
+class BankrollTest(unittest.TestCase):
+    day = dt.date(2026, 12, 16)
+
+    def setUp(self):
+        self.eligibility = patch.object(pnl, 'saved_g1', return_value=True)
+        self.is_g1 = self.eligibility.start()
+        self.addCleanup(self.eligibility.stop)
+
+    def test_per_race_only_jra_bought_not_sheet_and_edits_replace(self):
+        key = "bought:202609050511"
+        items = {
+            "sheet:202609050511": {"単勝:13": 99},
+            "lines:202609050511": {"lines": [{"u": 99}]},
+            "bought:202609050411": {"date": "2026-12-13", "bets": {"単勝:13": 10}},
+            "bought:202644010111": {"date": "2026-12-16", "bets": {"単勝:13": 10}},
+        }
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / "store.json"
+
+            def read():
+                path.write_text(json.dumps({"items": items}))
+                return pnl.report(path, loader=lambda rid, d: FUKUSHIMA, today=self.day)["bankroll"]
+
+            b = read()
+            self.assertEqual((b["from_date"], b["per_race"], b["net"], b["annual_target"]),
+                             ("2026-12-16", 20000, 0, 1000000))
+            items[key] = {"date": "2026-12-16", "bets": {"単勝:13": 2}}
+            self.assertEqual(read()["net"], 460)
+            self.assertEqual((read()["per_race"], read()["net"]), (20000,460))
+            items[key]["bets"] = {"単勝:1": 210}
+            self.assertEqual((read()["per_race"], read()["net"], read()["over_budget"]), (20000,-21000,1))
+            del items[key]
+            self.assertEqual(read(), b)
+
+    def test_hold_whole_pending_race_and_add_refund_once(self):
+        result = dict(FUKUSHIMA, void={"5"})
+        settled = pnl.race_report("202609050511", {"date": "2026-12-16", "bets": {"単勝:13": 2, "単勝:5": 1}},
+                                  result=result)
+        rec = {"date": "2026-12-16", "bets": {"馬連:3-13": 1, "単勝:13": 2, "単勝:5": 3}}
+        pending = pnl.race_report("202609050512", rec, result=dict(result, payout={"単勝": [(("13",), 330)]}))
+        b = pnl.bankroll([settled, settled, pending], today=self.day)
+        self.assertEqual((b["stake"], b["payout"], b["refund"], b["pending_stake"], b["pending_races"]),
+                         (900, 760, 100, 600, 1))
+        self.assertEqual((b["net"], b["annual_net"], b["per_race"]), (460, 460, 20000))
+        resolved = pnl.race_report("202609050512", rec, result=result)
+        b = pnl.bankroll([settled, resolved], today=self.day)
+        self.assertEqual((b["stake"], b["payout"], b["refund"], b["pending_stake"], b["net"]),
+                         (900, 6920, 400, 0, 6020))
+
+    def test_future_stake_reserved_and_year_change_does_not_reset_net(self):
+        old = pnl.race_report("202609050511", {"date": "2026-12-16", "bets": {"単勝:13": 2}}, result=FUKUSHIMA)
+        future = pnl.race_report("202706010111", {"date": "2027-01-05", "bets": {"単勝:13": 1}}, result=FUKUSHIMA)
+        rows = [old, future]
+        dec = pnl.bankroll(rows, today=dt.date(2026, 12, 31))
+        jan = pnl.bankroll(rows, today=dt.date(2027, 1, 1))
+        after = pnl.bankroll(rows, today=dt.date(2027, 1, 5))
+        self.assertEqual((dec["net"], dec["annual_net"], dec["pending_stake"]), (460, 460, 100))
+        self.assertEqual((jan["net"], jan["annual_net"], jan["year"]), (460, 0, 2027))
+        self.assertEqual((after["net"], after["annual_net"], after["pending_stake"]), (690, 230, 0))
+
+    def test_bad_dates_and_other_grades_excluded(self):
+        for date in ("", "2026-12-32", "2027-01-01"):
+            bad = pnl.race_report("202609050511", {"date":date, "bets":{"単勝:1":2}}, result=FUKUSHIMA)
+            b = pnl.bankroll([bad], today=self.day)
+            self.assertEqual((b["unverified"],b["net"]), (1,0))
+        good = dict(bad, date="2026-12-16")
+        self.is_g1.side_effect=[True,False,None]
+        b=pnl.bankroll([good,dict(good,race_id="202609050512"),dict(good,race_id="202609050509")],today=self.day)
+        self.assertEqual((b["excluded"],b["unverified"],b["net"],b["annual_net"]), (1,1,-200,-200))
+        self.assertNotIn("balance", b)
+
+
+class GradeTest(unittest.TestCase):
+    def test_exact_grade(self):
+        for g in ("GI","GⅠ","G1"):
+            self.assertTrue(pnl.flat_g1(g,"ダート"))
+        for g in ("GII","GⅢ","G1特別","JpnI","J・GI",""):
+            self.assertFalse(pnl.flat_g1(g,"芝"))
+        self.assertFalse(pnl.flat_g1("GI","障害"))
+        self.assertIsNone(pnl.flat_g1(None, "芝"))
+        ctx = dict(date="2026-12-20", grade="GI", surface="芝")
+        self.assertEqual(pnl.g1_race_budget("202609050611",ctx),20000)
+        for rid in ("202609050611x","202509050611","202604050611","202644050611"):
+            self.assertIsNone(pnl.g1_race_budget(rid,ctx))
+
+    def test_grade_from_same_day_card_or_confirmed_result(self):
+        day,rid="2026-12-20","202609050611"
+        with tempfile.TemporaryDirectory() as tmp, patch.object(pnl, "BASE", tmp):
+            d=Path(tmp)/"races"/day
+            d.mkdir(parents=True)
+            self.assertIsNone(pnl.saved_g1(rid,day))
+            p=d/"race.json"
+            p.write_text(json.dumps(dict(race_id=rid,meta=dict(race_id=rid,grade="GI",dist="芝1600m"))))
+            self.assertTrue(pnl.saved_g1(rid,day))
+            self.assertIsNone(pnl.saved_g1("202609050612",day))
+            self.assertIsNone(pnl.saved_g1(rid,"2026-12-19"))
+            dest=Path(tmp)/"data"/"jra"
+            dest.mkdir(parents=True)
+            (dest/(day+".json")).write_text(json.dumps([dict(race_id=rid,date=day,grade="GII",surface="芝")]))
+            self.assertFalse(pnl.saved_g1(rid,day))
+
+
 class SourcesTest(unittest.TestCase):
+    def test_triple_dead_heats_preserve_only_verified_pools(self):
+        for ranks, ordered, unordered in [
+            ("1134", ["1-2-3", "2-1-3"], ["3-2-1"]),
+            ("1224", ["1-2-3", "1-3-2"], ["2-1-3"]),
+            ("1233", ["1-2-3", "1-2-4"], ["3-1-2", "4-2-1"]),
+        ]:
+            rows = [{"umaban": i, "finish_raw": pos} for i, pos in enumerate(ranks, 1)]
+            rows.append({"umaban": 5, "finish_raw": "取消"})
+            pay = {"3連単": [{"num": k, "yen": 1500} for k in ordered],
+                   "3連複": [{"num": k, "yen": 400} for k in unordered]}
+            race = {"runners": rows, "payout": pay}
+            def check(kind, combo=("1", "2", "3")):
+                return pnl.judge(kind, combo, 2, pnl.jra_result(race))["status"]
+            self.assertEqual(check("三連単"), "hit")
+            self.assertEqual(check("三連複"), "hit")
+            self.assertEqual(check("三連単", ("3", "2", "1")), "miss")
+            pay["3連単"].pop()
+            self.assertEqual(check("三連単"), "pending")  # 残った組も確定しない
+            self.assertEqual(check("三連単", ("1", "2", "5")), "refund")
+            self.assertEqual(check("三連複"), "hit")
+            pay["3連単"].append({"num": "3-2-1", "yen": 1500})
+            self.assertEqual(check("三連単"), "pending")  # 組数だけが一致
+        pay["3連単"][-1]["num"] = "1-2-4"
+        pay["3連複"].pop()
+        self.assertEqual(check("三連単"), "hit")
+        self.assertEqual(check("三連複"), "pending")
+        pay["3連複"].append({"num": "2-1-3", "yen": 700})
+        self.assertEqual(check("三連複"), "pending")  # 同じ組の順を変えた重複
+
+    def test_triple_cache_rejects_extra_fragments_and_missing_or_reversed_payouts(self):
+        rows = [{"umaban": n, "chakujun": r} for n, r in zip("1234", "1233")]
+        pool = {"result": list("123124"), "payout": ["1,500円", "2,000円"]}
+        self.assertEqual(len(pnl.cached_payout_rows("三連単", pool, rows)), 2)
+        for p in (dict(pool, result=list("1231241")), dict(pool, result=list("123142")),
+                  dict(pool, payout=["1,500円", "2,000円", "3,000円"]),
+                  dict(pool, payout=["1,500円", "-2,000円"]), {"result": list("123"), "payout": ["1,500円"]}):
+            self.assertEqual(pnl.cached_payout_rows("三連単", p, rows), [])
+
+    def test_incomplete_dead_heat_stays_pending_only_for_affected_pool(self):
+        race = {"payout": {"馬単": [{"num": "2-1", "yen": 1200}], "馬連": [{"num": "1-2", "yen": 450}]},
+                "runners": [{"umaban": 3, "finish_raw": "除外"}]}
+        for row in ({"num": "1-2"}, {"num": "1-2", "yen": None}, {"num": "1-2", "yen": -100},
+                    {"num": "1-2", "yen": "不明"}, {"num": "1-?", "yen": 1000}):
+            race["payout"]["馬単"][1:] = [row]
+            result = pnl.jra_result(race)
+            self.assertEqual(pnl.judge("馬単", ("1", "2"), 1, result)["status"], "pending")
+            self.assertEqual(pnl.judge("馬単", ("2", "1"), 1, result)["status"], "pending")
+            self.assertEqual(pnl.judge("馬単", ("3", "1"), 1, result)["status"], "refund")
+            self.assertEqual(pnl.judge("馬連", ("2", "1"), 1, result)["payout"], 450)
+
     def test_jra_file_payouts_and_scratches(self):
         with tempfile.TemporaryDirectory() as tmp:
             os.makedirs(os.path.join(tmp, "data", "jra"))

@@ -9,6 +9,8 @@
 import os, sys, json, glob, argparse
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import engine, odds as odds_mod
+import g1_opponents
+import prediction
 
 BASE = os.path.expanduser("~/keiba")
 
@@ -21,6 +23,20 @@ def find_race(race_id):
         if d.get("race_id") == race_id:
             return d, os.path.dirname(f), os.path.basename(os.path.dirname(f))
     return None, None, None
+
+
+def review_opponents(race, ctx):
+    """旧CLIもアプリと同じ対戦点検を実行。入力の過去走はそのまま保存する。"""
+    horses = [dict(h, key=h.get("key") or h.get("horse_id"), past=h.get("model_past") or [])
+              for h in race["horses"]]
+    summary, reviews, meetings = g1_opponents.inspect(
+        race["race_id"], ctx, horses, prediction.states_known(horses))
+    race["opponent_summary"] = summary
+    for raw, horse in zip(race["horses"], horses, strict=True):
+        for field, values in (("opponent_review", reviews), ("opponent_meetings", meetings)):
+            raw.pop(field, None)
+            if prediction.active(horse) and horse["key"] in values:
+                raw[field] = values[horse["key"]]
 
 
 def main():
@@ -37,6 +53,7 @@ def main():
         return 1
 
     ctx, applied = engine.apply_rules(race, date)
+    review_opponents(race, ctx)
     o, ometa = odds_mod.fetch_odds(a.race_id, 1)
     has_odds = engine.probabilities(race, o, k=a.k) if o else None
     total = engine.stakes(race, a.budget, a.unit) if has_odds else 0
@@ -69,6 +86,17 @@ def main():
     print("※ 期待値は未較正。スコア→確率の傾き k=%.2f は根拠のない仮置きで、" % a.k)
     print("  ledger/ に結果が貯まるまでこの数字を信用してはいけない。")
 
+    s = race["opponent_summary"]
+    if s:
+        print("先着した相手のその後　%d/%d頭の近走を照合" % (s["checked"], s["total"]))
+        for h in rows:
+            r = h.get("opponent_review")
+            if not r:
+                continue
+            detail = ("先着%d頭、その後の完走を確認%d頭（勝利%d頭・3着内%d頭・重賞3着内%d頭）" %
+                      (r["beaten"], r["followed"], r["winners"], r["top3"], r["graded_top3"])
+                      if r["matched"] else "")
+            print("  ", h["name"], detail, r["reason"])
     race["context"] = ctx
     race["applied_rule_ids"] = [r["id"] for r in applied]
     race["odds_meta"] = ometa

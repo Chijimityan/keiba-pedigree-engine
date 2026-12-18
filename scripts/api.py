@@ -17,6 +17,7 @@ sys.path.insert(0, HERE)
 BASE = os.path.expanduser("~/keiba")
 import netkeiba as nk
 import engine
+import engine_review
 import odds as odds_mod
 import condition
 import aptitude
@@ -32,6 +33,7 @@ import sire_rankings as sire_rank_mod
 import popularity_top3 as pt_mod
 import md_condition_guide
 import md_joint
+import md_market_trial
 import bets as bets_mod
 import prediction
 import participation
@@ -209,9 +211,10 @@ def cmd_analyze(race_id, budget, k, baba_assumed=None):
         out({"error": "not_synced", "race_id": race_id})
         return
     date = os.path.basename(os.path.dirname(f))
-    abroad = past_mod.abroad_from_cache(race_id, date)   # 海外・地方の走（表示だけ、2026-11-27）
     card_update = card_state.refresh(race, date)
     ctx, applied = engine.apply_rules(race, date)
+    latest = {} if canonical_class("", ctx.get("grade")) == "GI" else None
+    abroad = past_mod.abroad_from_cache(race_id, date, latest=latest)
     # netkeiba の距離別集計（父・母父）。全期間なので母数が大きい
     sdb = sd_mod.load_db()
     for h in race["horses"]:
@@ -232,16 +235,9 @@ def cmd_analyze(race_id, budget, k, baba_assumed=None):
         o, ometa = {}, {"status": "ERR", "reason": str(e)}
     _record_forecast_odds(race_id, o, ometa)
     # 送られてきた「◯◯産駒完全データ」があれば、当日の条件で引いて付ける
-    baba = None
-    bm = re.search(r"(?:^|[\s/])馬場\s*:\s*([^/\s]+)", engine.norm(race.get("data1", "")))
-    if bm:
-        # 出馬表の「稍」「不」も正規化。値全体で照合し、「良化」等は採用しない。
-        baba = {"良": "良", "稍": "稍重", "稍重": "稍重", "重": "重",
-                "不": "不良", "不良": "不良"}.get(bm.group(1))
     # 想定は表示用。公式値の資料照合と採点は想定の選択で変更しない。
-    baba_official = baba
-    if baba_assumed:
-        baba = baba_assumed
+    baba_official = going_aptitude.card_going(race.get("data1"), ctx.get("surface"))
+    baba = baba_assumed or baba_official
     ctx["baba_official"], ctx["baba_assumed"], ctx["baba"] = baba_official, baba_assumed or None, baba
     # **長い名前から順に見る。** "GI" を先に判定すると "GII" も "GIII" も
     # GI 扱いになる（GII は GI を部分文字列に含むため）
@@ -311,6 +307,7 @@ def cmd_analyze(race_id, budget, k, baba_assumed=None):
             "umaban": h["umaban"], "waku": h["waku"], "order": h.get("order"),
             "runner_status": h.get("runner_status", "entered"),
             "runner_status_raw": h.get("runner_status_raw", ""),
+            "race_surface": ctx.get("surface"),
             "name": h["name"], "sexage": h["sexage"], "jockey": h["jockey"],
             "kinryo": h.get("kinryo", ""),
             "today_weight": h.get("today_weight"),
@@ -346,8 +343,9 @@ def cmd_analyze(race_id, budget, k, baba_assumed=None):
             # 近走まわり（ここが本体）
             "kyakushitsu": h.get("kyakushitsu", ""), "interval": h.get("interval", ""),
             "past": pp[:5],
-            # 中央以外（海外・地方）の走：保存済みの馬柱ページから。表示だけ（点・印・力の点には入れない。2026-11-27）
+            # 中央以外の走は別欄に保つ。GⅠの前走は馬柱先頭と照合する。
             "past_abroad": abroad.get(h["horse_id"], []),
+            **({"card_previous":latest[h["horse_id"]]} if latest and h["horse_id"] in latest else {}),
             "past_annotations": [p for p in h.get("past") or [] if p not in pp],
             "n_past": f.get("n_past", len(pp)),
             "last_finish": f.get("last_finish"), "last_margin": f.get("last_margin"),
@@ -374,6 +372,7 @@ def cmd_analyze(race_id, budget, k, baba_assumed=None):
             "crosses": h.get("crosses", []), "cross_verdict": h.get("cross_verdict"),
             "score": h.get("rule_score"), "hits": h.get("rule_hits", []),
             "odds": (o.get(h["umaban"]) or {}).get("odds"),
+            "win_ninki": (o.get(h["umaban"]) or {}).get("ninki"),
             "p_model": None, "ev": None, "stake": 0,  # 旧レスポンス互換
         })
     # **識別は horse_id で行う。** 枠順未確定のレースは馬番が空文字になるため、
@@ -415,6 +414,7 @@ def cmd_analyze(race_id, budget, k, baba_assumed=None):
                 x["why"] = [("力の点 %+.0f（%s。このレースの平均比）" % (x["rating"], fr.get("basis", "")) if str(w).startswith("力の点 ") else w)
                             for w in x.get("why") or []]
     formmap = {x["key"]: x for x in ai}
+    effects = md_effects(active_horses, formmap) if ctx.get("surface") in ("芝", "ダート") else {}
     distance_trial = {}
     if (ctx.get("surface") in ("芝", "ダート") and card_update["status"] not in ("error", "mismatch")
             and prediction.states_known(horses)
@@ -426,6 +426,9 @@ def cmd_analyze(race_id, budget, k, baba_assumed=None):
     if card_update['status'] in ('error', 'mismatch'):
         aimap = {}
         prediction_meta.update(ready=False, reason=card_update['reason'])
+    elif ctx.get("surface") in ("芝", "ダート") and prediction.states_known(horses):
+        # 人気は点・印が決まった後の照合だけ。予想オッズや確定人気で発走前の警告を作らない。
+        engine_review.annotate(active_horses, formmap, aimap if odds_status == "middle" else {})
     notes = race_notes.for_race(race, date)
     evidence = race_evidence.for_race(race, date, context=ctx)
     references = reference_notes.for_race(race, date, context=ctx,
@@ -436,6 +439,8 @@ def cmd_analyze(race_id, budget, k, baba_assumed=None):
         h["market"] = market["horses"].get(h["key"]) if market else None
         h["ai"] = aimap.get(h["key"])
         h["form_ai"] = formmap.get(h["key"])
+        if h["key"] in effects:
+            h["md_effect"] = effects[h["key"]]
         if prediction.active(h) and h.get("sire_book"):
             h["md_conditions"] = md_condition_guide.read_horse(h, ctx, odds_status)
         if h["key"] in distance_trial:
@@ -444,7 +449,18 @@ def cmd_analyze(race_id, budget, k, baba_assumed=None):
         h["race_notes"] = notes['horses'].get(h['key']) if notes else None
         h["evidence"] = evidence["horses"].get(h["key"])
         h["going"] = going["horses"].get(h["key"]) if going else None
+    import pnl
+    import g1_opponents
+    opponent_summary, reviews, meetings = g1_opponents.inspect(
+        race_id, ctx, horses, prediction.states_known(horses) and card_update.get("status") not in ("error", "mismatch"))
+    for h in active_horses:
+        if h["key"] in reviews:
+            h["opponent_review"] = reviews[h["key"]]
+        if h["key"] in meetings:
+            h["opponent_meetings"] = meetings[h["key"]]
     response = {"race_id": race_id, "race_name": race.get("race_name"), "context": ctx,
+         "opponent_summary": opponent_summary,
+         "g1_budget": pnl.g1_race_budget(race_id, ctx),
          "horse_data_source": race.get("horse_data_source", "legacy"),
          "refreshed_at": race.get("refreshed_at"),
          "waku_confirmed": race.get("waku_confirmed"),
@@ -475,6 +491,22 @@ def cmd_analyze(race_id, budget, k, baba_assumed=None):
          "warning": "主予想は市場基準です。血統エンジン（力の点＋資料の目安、市場は見ない）は参考評価として表示します。独自の優位性・利益は未実証で、購入金額は提案しません。"}
     response["participation"] = participation.for_live(response, date, (race.get("meta") or {}).get("time"))
     response["challenger"] = challenger.forecast(horses, ctx, aimap)
+    # 発走前に限る比較用の予想。式別の期待値・主予想・旧版の印は従来どおり独立。
+    post_time = (race.get("meta") or {}).get("time")
+    try:
+        response["race_flow"] = md_market_trial.position_preview(response, date, post_time)
+    except (OSError, KeyError, ValueError, AttributeError, ArithmeticError, TypeError):
+        traceback.print_exc(file=sys.stderr)
+        response["race_flow"] = None
+        response["flow_error"] = "通過順位を確認できないため展開の評価を保留しました"
+    try:
+        response["md_forecast"] = md_market_trial.for_live(response, date, post_time)
+        if not response["md_forecast"]:
+            response["md_waiting"] = md_market_trial.waiting(response, date, post_time)
+    except (OSError, KeyError, ValueError, AttributeError, ArithmeticError, TypeError):
+        traceback.print_exc(file=sys.stderr)
+        response["md_forecast"] = None
+        response["md_forecast_error"] = "産駒資料か比較条件を確認できないため新評価を保留しました"
     out(response)
 
 
@@ -591,10 +623,15 @@ def _cached_result(race_id):
         return None
     if r.get("provisional"):
         return {"provisional": True, "posted": bool(r.get("rows"))}   # posted=False は結果ページにまだ着順がない
-    keep = ("単勝", "複勝", "馬連", "ワイド", "馬単", "三連複", "三連単")
+    import pnl
+    keep = {name for name, _, _ in BET_TYPES.values()}
     # netkeiba の結果ページは「3連複」「3連単」と数字で書く。画面の式別名にそろえる。
     rename = {"3連複": "三連複", "3連単": "三連単"}
     payout = {rename.get(k, k): v for k, v in r.get("payout", {}).items()}
+    # 同着の的中組の欠損・順序違いは、その券種のみ結果表示と購入の精算を保留。
+    for kind in ("三連単", "三連複"):
+        if kind in payout and not pnl.cached_payout_rows(kind, payout[kind], r["rows"]):
+            del payout[kind]
     return {"provisional": False,
             "rows": [{k: x.get(k) for k in ("horse_id", "umaban", "chakujun", "ninki", "odds")} for x in r["rows"]],
             "payout": {k: v for k, v in payout.items() if k in keep}}
@@ -603,6 +640,28 @@ def _cached_result(race_id):
 RESULT_WAIT = 3 * 60     # 発走から3分たったら結果ページを見に行く（入線速報は数分で出る）
 RESULT_RETRY = 60        # 着順がまだない・速報中のページは1分あけて取り直す
 RESULT_WINDOW = 24 * 3600
+
+
+def _official_result(actual, previous=None):
+    """JRAには単勝オッズがない。同着・取消を含む全着順が合った時だけ控えから補う。"""
+    import pnl
+    res = pnl.jra_result(actual)
+    if not res:
+        return None
+    rows = [dict(horse_id=h["horse_id"], umaban=str(h["umaban"]),
+                 chakujun=str(h.get("finish_raw") or h.get("finish") or ""),
+                 ninki=str(h.get("pop") or ""), odds="") for h in actual["runners"]]
+    old = (previous or {}).get("rows") or []
+    identity = lambda h: (h.get("horse_id"), str(h.get("umaban")), str(h.get("chakujun")))
+    if old and len(old) == len(rows) and {identity(h) for h in old} == {identity(h) for h in rows}:
+        odds = {identity(h): h.get("odds") or "" for h in old}
+        for h in rows:
+            h["odds"] = odds[identity(h)]
+    payout = {kind: dict(result=[n for combo, _ in lines for n in combo],
+                         payout=[f"{yen:,}円" for _, yen in lines])
+              for kind, lines in res["payout"].items() if kind in pnl.SIZE and lines
+              and all(len(combo) == pnl.SIZE[kind] and type(yen) is int and yen > 0 for combo, yen in lines)}
+    return dict(provisional=False, source="JRA公式", rows=rows, payout=payout)
 
 
 def _race_result(race_id, date, post_time):
@@ -616,6 +675,13 @@ def _race_result(race_id, date, post_time):
     except (TypeError, ValueError):
         return _cached_result(race_id)
     since = (dt.datetime.now(dt.timezone.utc) - post).total_seconds()
+    if since >= 0:
+        import jra_progress
+        actual = jra_progress.read_day(date, os.path.join(BASE, "data", "jra")).get(race_id)
+        if actual:
+            result = _official_result(actual, _cached_result(race_id))
+            if result:
+                return result
     if RESULT_WAIT <= since <= RESULT_WINDOW:
         cur = _cached_result(race_id)
         path = os.path.join(BASE, "data", "cache", "result_%s.html" % race_id)
@@ -647,7 +713,11 @@ def cmd_forecasts(race_id):
                                  for x in d.get("excluded_horses") or []]}
         elif d.get("kind") == "assistant_manual_forecast":
             changes = next((v for k, v in d.items() if k.startswith("changes_from")), [])
+            selection = d.get("selection") or {}
             items.append({"file": rel, "created_at": d.get("created_at"), "stage": d.get("stage"),
+                          "primary_type": selection.get("primary"),
+                          "pass": selection.get("kind") == "pass" or
+                                  (not d.get("example_tickets") and (d.get("stage") or "").endswith("見送り")),
                           "assumed_going": d.get("assumed_going"),
                           # 誰の予想で、何を参照したか（画面の「予想」欄に出す）
                           "author": d.get("author") or "Claude", "references": d.get("references") or [],
@@ -656,6 +726,8 @@ def cmd_forecasts(race_id):
                                      "reason": x.get("reason")} for x in d.get("prediction") or []],
                           "partners": d.get("main_partners") or [], "watch": d.get("watch") or [],
                           "notes": d.get("scenario_notes") or [], "changes": changes,
+                          "ticket_entries": [[{k: m.get(k) for k in ("horse_id", "umaban")} for m in t.get("members") or []]
+                                             for t in d.get("example_tickets") or []],
                           "tickets": [{"type": t.get("type"), "members": [m.get("name") for m in t.get("members") or []]}
                                       for t in d.get("example_tickets") or []]})
     items.sort(key=lambda x: x.get("created_at") or "", reverse=True)
@@ -723,7 +795,8 @@ def cmd_tickets(race_id, marks_raw):
         # 印のずらしが的中率をどれだけ動かすかを見るためのもので、買い目の提案ではない。
         if S:
             killed = {u for u, mk in marks.items() if mk == "消"}
-            top = sorted((u for u in p if u != a and u not in killed), key=lambda u: (-p[u], int(u)))[:len(S)]
+            top = [h["umaban"] for h in prediction.market_order(runners, o)
+                   if h["umaban"] != a and h["umaban"] not in killed][:len(S)]
             if set(top) != S:
                 alt = {(x["type"], x["form"]): x["hit"] for x in wheel(a, set(top))}
                 for x in tickets:
@@ -1059,14 +1132,34 @@ def cmd_scoreboard(fetch=False):
     import evaluate_predictions as ev
     import fetch_result
     # 答え合わせは印と保存時オッズだけ使うので、軽い写しで読む（全部読むと1.5GB・約24秒。2026-11-09）
-    selected, rejected = ev.select_snapshots(Path(BASE, "ledger", "locked").glob("*.json"), slim=True)
+    md_versions = md_market_trial.VERSION, md_market_trial.PROBABILITY_VERSION
+    selected, rejected, md_bets = ev.scoreboard_snapshots(
+        Path(BASE, "ledger", "locked").glob("*.json"), *md_versions)
     # 1レース1件（発走前の最後の保存）。版ごとに数えると同じ結果を重ねて数える。
     selected, superseded = ev.final_per_race(selected)
+    # 主予想の最終保存と別の記録を使うレースだけ、MD用にもう一度馬IDを照合する。
+    md_earlier = {rid: e for rid, e in md_bets.items() if e is not selected[rid]}
+    md_rows = {}
     now = dt.datetime.now(dt.timezone(dt.timedelta(hours=9)))
+    data_root = Path(BASE, "data", "jra")
+    trial_root = Path(BASE, "ledger", "ticket_trials")
+    trial_files = sorted(trial_root.glob("morning_*.json"))
+    fixed = ev._ticket_locks(trial_files)
+    regular = ev._ticket_locks(Path(BASE, "ledger", "locked").glob("*.json"))
+    update = None
+    if fetch:
+        import jra_progress
+        try:
+            update = jra_progress.refresh({**regular[0], **fixed[0]}, now=now, root=data_root)
+        except OSError:
+            update = {"warnings": ["JRAの結果を保存できませんでした。保存済みの結果を表示します。"]}
+        now = dt.datetime.now(dt.timezone(dt.timedelta(hours=9)))
     rows, pending, skipped = [], [], []
+    official, official_count = {}, 0
     for _, entry in sorted(selected.items()):
         race = entry["race"]
         rid = race["race_id"]
+        md = md_earlier.get(rid)
         post = dt.datetime.fromisoformat(race["post_at"]) if race.get("post_at") else None
         finished = post is not None and now > post + dt.timedelta(minutes=20)
         cached = os.path.exists(os.path.join(BASE, "data", "cache", "result_%s.html" % rid))
@@ -1076,6 +1169,26 @@ def cmd_scoreboard(fetch=False):
             m = re.match(r"(\d{4})(\d{2})(\d{2})_", os.path.basename(entry.get("file") or ""))
             day = "%s-%s-%s" % m.groups() if m else ""
         info = {"race_id": rid, "date": day, "R": race.get("R"), "race_name": race.get("race_name")}
+        # 公式の確定結果があるときは結果HTMLの未取得や速報のままのレースも集計できる。
+        if day and (post is None or now >= post):
+            if day not in official:
+                official[day] = ev.jra_day(day, Path(BASE, "data", "jra"))
+            actual = official[day].get(rid)
+            if actual:
+                if md:
+                    try:
+                        md_rows[rid] = dict(md, race=None, race_id=rid, date=day,
+                                            horses=ev.match_jra(md["race"], actual))
+                    except (KeyError, ValueError, TypeError, AttributeError):
+                        pass  # この記録を照合できなければ、遅い保存に差し替えない。
+                try:
+                    matched = ev.match_jra(race, actual)
+                except (KeyError, ValueError, TypeError, AttributeError):
+                    pass  # 海外馬の馬名短縮などは従来の結果HTMLで照合
+                else:
+                    rows.append(dict(entry, race=None, race_id=rid, date=day, horses=matched))
+                    official_count += 1
+                    continue
         if not cached and not (fetch and finished):
             pending.append(dict(info, reason="結果未取得" if finished else "発走前"))
             continue
@@ -1083,17 +1196,29 @@ def cmd_scoreboard(fetch=False):
             result = fetch_result.result(rid)
             if result.get("provisional") and fetch and finished:
                 result = fetch_result.result(rid, force=True)
+            if md and rid not in md_rows:
+                try:
+                    md_rows[rid] = dict(md, race=None, race_id=rid, date=day,
+                                        horses=ev.match_result(md["race"], result))
+                except (KeyError, ValueError, TypeError, AttributeError):
+                    pass
             rows.append(dict(entry, race=None, race_id=rid, date=info["date"], horses=ev.match_result(race, result)))
         except (OSError, ValueError) as e:
             skipped.append(dict(info, reason=str(e)))
     current = [r for r in rows if r.get("timing_evidence") == "per_race_completion"
                and (r.get("prediction") or {}).get("method") == "market-baseline-v1"]
+    # 締切前の別保存がなければ従来の行を使い、締切後だけなら仮想収支は保留のまま。
+    for row in current:
+        rid = row["race_id"]
+        if rid not in md_earlier:
+            md_rows[rid] = row if rid in md_bets else dict(row, md_cutoff_valid=False)
     legacy = [r for r in rows if r not in current]
     # 血統エンジンは 2026-11-03 に作り直した（ENGINE_VERSION）。直す前と後の印を混ぜて数えない。
     engine_of = lambda r: next(((h.get("reference_form") or {}).get("version") for h in r["horses"]
                                 if (h.get("reference_form") or {}).get("version")), "engine-v1")
-    ref_new = [r for r in current if engine_of(r) == ENGINE_VERSION]
-    ref_old = [r for r in current if engine_of(r) != ENGINE_VERSION]
+    ref_review = [r for r in current if engine_of(r) == ENGINE_VERSION]
+    ref_new = [r for r in current if engine_of(r) == PRE_REVIEW_VERSION]
+    ref_old = [r for r in current if engine_of(r) not in (PRE_REVIEW_VERSION, ENGINE_VERSION)]
     dates = {}
     for r in rows:
         dates.setdefault(r["date"], 0)
@@ -1101,27 +1226,45 @@ def cmd_scoreboard(fetch=False):
     out({"generated_at": now.isoformat(timespec="seconds"),
          "systems": [
              {"id": "main", "label": "主予想（市場基準・10/3〜）", "table": ev.market_adjusted(current, lambda h: h.get("mark"))},
-             {"id": "reference_v2", "label": "血統エンジン（力の点＋資料の目安・11/3〜）",
+             *([{"id": "reference_1213", "label": "血統エンジン（12/13版・2歳の消し判定を修正）",
+                 "table": ev.market_adjusted(ref_review, lambda h: (h.get("reference_form") or {}).get("mark"))}] if ref_review else []),
+             {"id": "reference_v2", "label": "血統エンジン（11/7版・力の点＋産駒資料＋騎手補正）",
               "table": ev.market_adjusted(ref_new, lambda h: (h.get("reference_form") or {}).get("mark"))},
-             {"id": "reference", "label": "直す前の血統エンジン（成績7割・血統3割・10/3〜11/1）",
+             {"id": "reference", "label": "以前の血統エンジン（旧配点・騎手補正前の版）",
               "table": ev.market_adjusted(ref_old, lambda h: (h.get("reference_form") or {}).get("mark"))},
              {"id": "legacy", "label": "旧主予想（成績7割・血統3割の旧版・9/12）", "table": ev.market_adjusted(legacy, lambda h: h.get("mark"))}],
          "paired_top_pick": ev.reference_summary(ref_new)["paired_top_pick"],
+         "paired_top_pick_review": ev.reference_summary(ref_review)["paired_top_pick"],
          "paired_top_pick_old": ev.reference_summary(ref_old)["paired_top_pick"],
          "md_distance_trial": ev.md_distance_summary(ref_new, MD_DISTANCE_TRIAL_VERSION),
+         "md_distance_trial_review": ev.md_distance_summary(ref_review, MD_DISTANCE_TRIAL_VERSION),
+         "md_forward": ev.md_forecast_summary(list(md_rows.values()), *md_versions),
+         "ticket_returns": ev.ticket_returns(locks=regular, result_dir=data_root),
+         "morning_trial": ev.morning_trial(trial_root, locks=fixed, result_dir=data_root, now=now) if trial_files else None,
+         "official_update": update,
          "probability": ev.probability_summary(current),
          "dates": [{"date": k, "races": v} for k, v in sorted(dates.items())],
          "pending": pending, "skipped": skipped, "rejected": rejected, "superseded": superseded,
-         "note": "発走前に保存した印だけを結果と照合（1レース1件、発走前の最後の保存）。見込みは保存時のオッズから較正済みHarvilleで計算。"
+         "note": f"発走前の最後の印を1レース1件、JRA公式{official_count}件と結果ページ{len(rows)-official_count}件で照合。見込みは保存時のオッズから較正済みHarvilleで計算。"
                  "z が ±2 を超えても、区分が多くレースが少ないうちは偶然の可能性がある。"})
 
 
 def cmd_lock(date):
     """発走前・主予想ができたレースだけを保存する（lock_predictions と同じ条件）。"""
+    import datetime as dt
     import lock_predictions
     with contextlib.redirect_stdout(sys.stderr):
         res = lock_predictions.lock(date)
+    comparison = None
+    if res["path"] and date == dt.datetime.now(lock_predictions.JST).strftime("%Y%m%d"):
+        import freeze_comparison
+        try:
+            frozen = freeze_comparison.freeze(date, res["path"])
+            comparison = dict(n_races=frozen["n_races"], skipped=frozen["skipped"])
+        except (OSError, ValueError, TypeError, KeyError) as err:
+            comparison = dict(error="比較記録の追加を保留しました（" + type(err).__name__ + "）")
     out({"date": date, "path": os.path.relpath(res["path"], BASE) if res["path"] else None,
+         "comparison": comparison,
          "n_races": res["n_races"],
          "races": [{"race_id": x["race_id"], "R": x.get("R"), "race_name": x.get("race_name"),
                     "post_time": x.get("post_time"), "locked_at": x.get("locked_at"),
@@ -1162,7 +1305,8 @@ FAV_ODDS = 2.0  # 2026-10-25 ユーザー「オッズ1倍台はみよう」：�
 # 今の資料（検証期間の結果を含む公開データ由来の資料は除く）で4つの重みを532Rに当てはめ直した（debug/2026-11-07/accuracy/）。
 # 9/5〜10/4で当てはめて10/5〜11/1で測ると騎手欄の上乗せ +0.054/R〔+0.026〜+0.082〕、1位の3着内 58.4→60.4%。
 # 走数の少ない資料を平均へ寄せる形・性別の最適コース・条件の向き不向き・得意重賞・上位コースは上乗せなし（shrink.txt・parts.txt）。
-ENGINE_VERSION = "engine-v2-2026-11-07-jockey"
+PRE_REVIEW_VERSION = "engine-v2-2026-11-07-jockey"
+ENGINE_VERSION = "engine-v2-2026-12-13-juvenile"
 MD_DISTANCE_TRIAL_VERSION = "md-distance-2026-11-21-v1"
 W_RATING = 0.83         # 力の点（レース平均との差）÷ RATING_SD あたり
 RATING_SD = 60.9
@@ -1245,6 +1389,36 @@ def _engine_points(horses, scored):
         s_["pts"] = round(PTS_SCALE * (u - m), 2)
         s_["p_win"], s_["p_top3"] = round(pw, 4), round(pt, 4)
         s_["version"] = ENGINE_VERSION
+
+
+def md_effects(horses, formmap):
+    """同じ全出走馬で資料の2項目を順番に外す。レース平均の移動を含む点差と順位。
+
+    採点関数に渡す写しだけを変更。印の追加条件・旧点・買い目には使わない。
+    """
+    if not horses or any(h.get("key") not in formmap or not str(h.get("umaban") or "").isdigit()
+                         for h in horses):
+        return {}
+    keys = [h["key"] for h in horses]
+    if len(set(keys)) != len(keys):
+        return {}
+    def score(use_sire):
+        changed = [dict(h, sire_book=dict(h.get("sire_book") or {}, jockey=None) if use_sire else {})
+                   for h in horses]
+        scored = [dict(form=formmap[k]["form"], why=[]) for k in keys]
+        _engine_points(changed, scored)
+        return {k: s["pts"] for k, s in zip(keys, scored)}
+
+    def ranks(points):
+        order = sorted(horses, key=lambda h: (-points[h["key"]], int(h["umaban"])))
+        return {h["key"]: i for i, h in enumerate(order, 1)}
+
+    plain, sire = score(False), score(True)
+    live = {k: formmap[k]["pts"] for k in keys}
+    rank_plain, rank_live = ranks(plain), ranks(live)
+    return {k: dict(version=ENGINE_VERSION, plain_pts=plain[k], sire_pts=sire[k],
+                    sire_delta=round(sire[k] - plain[k], 2), jockey_delta=round(live[k] - sire[k], 2),
+                    rank_before=rank_plain[k], rank_after=rank_live[k]) for k in keys}
 
 
 def _distance_trial_marks(horses, real_odds=False):
@@ -1351,7 +1525,11 @@ def ai_marks(horses, real_odds=False):
 
         # 好走時の馬体重／調教（当日情報。出ていれば成績側に加える）
         wj = f("weight_judge") or {}
-        if wj.get("in_range") is True:
+        # 2歳で比較できる体重が1走だけなら、範囲の内外を好悪の根拠にしない。
+        single_weight = engine_review.single_weight(h)
+        if single_weight and wj.get("in_range") is not None:
+            why.append("2歳で好走時の馬体重は1走のみ。体重による加減点・消しを保留")
+        elif wj.get("in_range") is True:
             form += 0.8; why.append("好走時の体重帯")
         elif wj.get("in_range") is False:
             form -= 1.2; why.append("好走時の体重帯から外れ（%+.1fkg）" % (wj.get("diff_from_mean") or 0))
@@ -1386,7 +1564,10 @@ def ai_marks(horses, real_odds=False):
         # 血統（3割）の中で産駒資料を主役にする。競馬場・距離・上位コースの重みを上げ、
         # 馬場状態・クラス・資料の騎手・得意/不得意重賞も採点に入れる。7:3 の比は変えない。
         # 資料の「ローカル」「道悪」（簡易版）は定義がないので採点しない。
-        if sbk:
+        sparse_sire = engine_review.sparse_sire(h)
+        if sparse_sire:
+            why.append("2歳で父の同じ路面の産駒資料は少数。参考表示のみ")
+        elif sbk:
             clamp = lambda r0: max(-1.5, min(1.5, (r0 - 1.0) / 0.10))
             base_t3 = sbk.get("base_top3")
             # 比べる相手は「資料のある全種牡馬の同じ条件」。rel_adj＝他の父と比べた向き不向き（少ない走数は1へ引き戻し済み）。
@@ -1466,8 +1647,12 @@ def ai_marks(horses, real_odds=False):
             kill += 1; kw.append("近5走で二桁着順%d回" % f("double_digit_count"))
         if f("in3_count") == 0 and (f("n_past") or 0) >= 4:
             kill += 1; kw.append("近%d走すべて着外" % f("n_past"))
-        if f("near_dist_runs") == 0 and (f("n_past") or 0) >= 3:
-            kill += 1; kw.append("この距離帯は未経験")
+        if engine_review.first_dirt(h):
+            why.append("2歳の中央初ダート。芝の近走を評価し、ダートの距離実績がないことは消しに数えない")
+        elif f("near_dist_runs") == 0 and (f("n_past") or 0) >= 3:
+            # past.features の集計は同じ路面の近走に限定。別路面や以前の出走は否定しない。
+            kill += 1
+            kw.append("近%d走に今回と同じ路面で距離±200mの出走なし" % f("n_past"))
         # 血統（この条件が明確に不向き）
         sbk = f("sire_book") or {}
         for lab, st in (("父", f("sire_stats")),):   # 母父は 2026-11-29 に外した（上の旧点と同じ理由）
@@ -1479,7 +1664,7 @@ def ai_marks(horses, real_odds=False):
         bad = [(lab, (sbk.get(k) or {}).get("rel_adj")) for k, lab in (("venue", "競馬場"), ("distance", "距離"))
                if (sbk.get(k) or {}).get("scoring_eligible") is not False
                and (sbk.get(k) or {}).get("rel_adj") is not None and sbk[k]["rel_adj"] <= 0.85]
-        if bad:
+        if bad and not sparse_sire:
             kill += 1; kw.append("%s 資料で%s" % (sbk.get("name", ""), "・".join("%s×%.2f" % x for x in bad)))
         # レース傾向（マイナスのルールが効いている）
         if (f("score") or 0) <= -2:
@@ -1488,9 +1673,16 @@ def ai_marks(horses, real_odds=False):
             if neg:
                 kw.append("傾向: " + "、".join(neg[:2]))
         # 好走時馬体重（当日の馬体重が出ていれば、好走時の帯から外れていないか）
-        wj = f("weight_judge") or {}
-        if wj.get("in_range") is False:
-            kill += 1; kw.append("好走時の体重帯から外れている（%s）" % wj.get("status", ""))
+        if not single_weight and wj.get("in_range") is False:
+            kill += 1
+            reason = "好走時の体重帯から外れている"
+            n_good = (f("weight") or {}).get("n_good")
+            if n_good and wj.get("good_range") and wj.get("today") is not None:
+                lo, hi = wj["good_range"]
+                ref = f"{lo}kg" if lo == hi else f"{lo}〜{hi}kg"
+                count = "1走のみ" if n_good == 1 else f"{n_good}走"
+                reason += f"（3着以内{count}、{ref}に対し今回{wj['today']}kg）"
+            kw.append(reason)
         # 調教（未取得のレースが多い。取れていれば評価C/D以下を材料にする）
         og = f("oikiri") or {}
         if og.get("grade") in ("D", "E"):

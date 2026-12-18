@@ -27,7 +27,7 @@ def rate_row(row):
     if not isinstance(row, dict):
         return False
     pct = row.get("top3")
-    return number(row.get("n")) > 0 and isinstance(pct, (float, int)) and 0 <= pct <= 1
+    return number(row.get("n")) > 0 and type(pct) in (float, int) and 0 <= pct <= 1
 
 
 def distance_comparison(book, favorite):
@@ -111,6 +111,35 @@ def cell(x):
     return str(x).replace("|", "／").replace("\n", " ")
 
 
+def joint_text(book, info, ctx):
+    j = book.get("joint") or {}
+    rank = info.get("rank") or 0
+    if rank < 1 or not j.get("band") or j.get("surface") != ctx.get("surface"):
+        return "―"
+    group = "1番人気" if rank == 1 else "2〜4番人気" if rank <= 4 else "5〜9番人気" if rank <= 9 else "10番人気以下"
+    if j.get("group") != group:
+        return "―"
+    row = j.get("row") or {}
+    prefix = f"{group}・{j['surface']}{j['band']}"
+    if row.get("n") == 0:
+        return prefix + " 0走"
+    if not rate_row(row):
+        return "―"
+    small = "・少数" if number(row["n"]) < 30 else ""
+    return f"{prefix} {row['top3']:.1%}（{row['n']}走{small}）"
+
+
+def effect_text(h):
+    e = h.get("md_effect") or {}
+    if not e.get("version") or e["version"] != (h.get("form_ai") or {}).get("version"):
+        return "―"
+    if not all(type(e.get(k)) in (float, int) and math.isfinite(e[k]) for k in
+               ("rank_before", "rank_after", "sire_delta", "jockey_delta")):
+        return "―"
+    return (f"{e['rank_before']}→{e['rank_after']}位"
+            f"（産駒 {e['sire_delta']:+.2f}点・騎手 {e['jockey_delta']:+.2f}点）")
+
+
 def render(d):
     ctx = d["context"]
     title = f"{ctx.get('date','')} {ctx.get('venue','')} {d.get('race_name','')}（{d.get('race_id','')}）"
@@ -119,19 +148,20 @@ def render(d):
     meta = d.get("odds_meta") or {}
     kind = {"middle":"発売中", "yoso":"予想", "result":"確定"}.get(meta.get("status"), "未確認")
     lines = [f"## {title}", "", f"{ctx.get('surface')}{ctx.get('distance')}m。人気の出典は{kind}オッズ（{meta.get('official_datetime') or '時刻記録なし'}）。",
-             "", "| 馬番・馬名 | 父 | 人気別の3着内 | 1番人気・同じ路面の距離比較 | 全人気・同じ路面の距離比較 | 本文や性別表で一致する条件 |",
-             "|---|---|---|---|---|---|"]
+             "", "| 馬番・馬名 | 父 | 同じ人気帯・路面・距離帯 | 全距離の人気別 | 1番人気・同じ路面の距離比較 | 全人気・同じ路面の距離比較 | MD補正前後 | 本文や性別表で一致する条件 |",
+             "|---|---|---|---|---|---|---|---|"]
     for h in d["horses"]:
         if h.get("runner_status", "entered") != "entered":
             continue
         row = read_horse(h, ctx, meta.get("status"))
         pop = row["popularity"]
-        pp = f"{pop['group']} {pop['top3']:.1%}（{pop['n']}走）" if rate_row(pop) else "―"
+        pp = f"{pop['group']} {pop['top3']:.1%}（{pop['n']}走）" if row["rank"] and rate_row(pop) else "―"
         notes = [f"{m['condition']}《{m['section']}》「{m['excerpt']}」" for m in row["passages"]]
         if row["sex_course"]:
             notes.append("性別表の最適コース一致 " + str(row["sex_course"]))
-        values = [f"{h.get('umaban') or '枠順前'} {h.get('name','')}", row["sire"] or "不明", pp,
-                  dist_text(row["favorite"]), dist_text(row["distance"]), "、".join(notes) or ("―" if row["book"] else "父の資料なし")]
+        values = [f"{h.get('umaban') or '枠順前'} {h.get('name','')}", row["sire"] or "不明",
+                  joint_text(h.get("sire_book") or {}, row, ctx), pp, dist_text(row["favorite"]),
+                  dist_text(row["distance"]), effect_text(h), "、".join(notes) or ("―" if row["book"] else "父の資料なし")]
         lines.append("| " + " | ".join(map(cell, values)) + " |")
     return "\n".join(lines)
 
@@ -140,7 +170,7 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("json", type=Path, nargs="+", help="analyze または ledger/locked のJSON")
     args = parser.parse_args()
-    print("# 出走馬と産駒MDの条件照合\n\n率は資料に載った産駒の3着内率。他帯は同じ表・同じ路面に載った残りの距離帯の走数加重平均。掲載率の丸めを含む。本文は条件が一致した出典つきの記述。―は該当行なし・不明。\n")
+    print("# 出走馬と産駒MDの条件照合\n\n率は父の産駒の3着内率です。同条件30走未満には少数と表示します。他帯は同じ表・同じ路面に載った残りの距離帯の走数加重平均で、掲載率の丸めを含みます。人気別の表は参考用です。MD補正前後の点差には他馬の補正による平均との差の変化も含みます。―は該当行なし・不明です。\n")
     for path in args.json:
         data = json.loads(path.read_text(encoding="utf-8"))
         races = [r["analysis"] for r in data["races"] if r.get("analysis")] if "races" in data else [data]

@@ -40,6 +40,19 @@ class ConditionGuideTests(unittest.TestCase):
         book["ninki_used"] = 2
         self.assertIsNone(guide.read_horse(self.horse, self.context, "middle")["favorite"])
 
+    def test_markdown_separates_joint_samples_and_scoring(self):
+        b = self.horse["sire_book"]
+        b["joint"] = dict(surface="ダート", band="〜1900", group="1番人気", row=dict(n=9, top3=0))
+        self.horse["form_ai"] = dict(version="v")
+        self.horse["md_effect"] = dict(version="v", rank_before=5, rank_after=3, sire_delta=0.15, jockey_delta=-0.1)
+        d = dict(horses=[self.horse], context=self.context, odds_meta=dict(status="middle"))
+        self.assertIn("0.0%（9走・少数）", guide.render(d))
+        self.assertIn("5→3位（産駒 +0.15点・騎手 -0.10点）", guide.render(d))
+        b["joint"]["row"] = dict(n=0)
+        self.assertIn("〜1900 0走", guide.render(d))
+        d["odds_meta"]["status"] = "ERR"
+        self.assertNotIn("〜1900 0走", guide.render(d))
+
     def test_missing_frame_and_missing_passage_do_not_match(self):
         self.horse["waku"] = ""
         self.assertFalse(guide.read_horse(self.horse, self.context, "yoso")["passages"])

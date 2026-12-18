@@ -23,6 +23,39 @@ def horse(i, rating=None, runs=5, est=None, sire="父", **extra):
 
 
 class EngineV2Tests(unittest.TestCase):
+    def test_kill_explanation_limits_distance_history_and_single_weight_reference(self):
+        import condition
+        runs = [dict(date="2026-10-25", surface="芝", distance=1800, chakujun=9, weight=488),
+                dict(date="2026-10-10", surface="芝", distance=1600, chakujun=9, weight=486),
+                dict(date="2026-06-13", surface="芝", distance=1400, chakujun=1, weight=480)]
+        profile = condition.weight_profile(runs)
+        h = horse(1, 1565, runs=3, past=runs, near_dist_runs=0, weight=profile,
+                  weight_judge=condition.judge(profile, 488))
+        result = next(x for x in api.ai_marks([h, horse(2, 1650)]) if x["key"] == "h1")
+        self.assertEqual((result["kill"], result["mark"]), (2, "消"))
+        distance, weight = result["kill_why"]
+        self.assertIn("近3走", distance)
+        self.assertIn("同じ路面", distance)
+        self.assertIn("±200m", distance)
+        self.assertNotIn("未経験", distance)
+        for detail in ("1走のみ", "480kg", "488kg"):
+            self.assertIn(detail, weight)
+        self.assertEqual(result["why"], result["kill_why"])
+
+    def test_md_effects_use_the_whole_field_without_changing_points_or_marks(self):
+        import copy
+        hs = [horse(1, 1500, est=0.24), horse(2, 1500, est=0.36), horse(3, 1500)]
+        hs[1]['sire_book'].update(base_top3=.25, jockey={'top3':.4, 'n':20, 'jockey':'騎手'})
+        forms = {x['key']:x for x in api.ai_marks(hs)}
+        original = copy.deepcopy((forms, hs))
+        e = api.md_effects(hs, forms)
+        self.assertEqual(original, (forms, hs))
+        self.assertEqual((e['h2']['rank_before'], e['h2']['rank_after']), (2, 1))
+        self.assertTrue(e['h2']['jockey_delta'] > 0 and e['h2']['sire_delta'] > 0)
+        self.assertLess(e['h3']['jockey_delta'], 0)  # 平均移動
+        for k,v in e.items():
+            self.assertAlmostEqual(v['plain_pts'] + v['sire_delta'] + v['jockey_delta'], forms[k]['pts'])
+
     def test_points_follow_rating_relative_to_race_mean(self):
         out = {x["key"]: x for x in api.ai_marks([horse(1, 1600), horse(2, 1550), horse(3, 1500), horse(4, 1450)])}
         self.assertEqual(out["h1"]["mark"], "◎")
@@ -85,6 +118,13 @@ class EngineV2Tests(unittest.TestCase):
 
 
 class FormRatingTests(unittest.TestCase):
+    def test_tied_winners_split_points(self):
+        race = self.races()[1]
+        race["runners"][1]["finish"] = 1
+        rating = fr.Rating()
+        rating.update(race)
+        self.assertEqual([rating.runs[h][0][2] for h in ("B", "E", "F")], [100, 100, -200])
+
     def test_class_and_age_from_app_and_result_text(self):
         self.assertEqual(fr.race_class("2歳未勝利 4回 京都 11日目 サラ系２歳 未勝利 牝[指] 馬齢", None), "未勝利")
         self.assertEqual(fr.race_class("菊花賞 サラ系３歳 オープン", "GI"), "GI")
